@@ -5,7 +5,7 @@ s=open('src/bell.html').read()
 three=open('lib/three.min.js').read().replace('//# sourceMappingURL=three.min.js.map','')
 peer=open('lib/peerjs.min.js').read().split('//# sourceMappingURL')[0]
 gltf=open('lib/gltf-bundle.js').read()
-assets=open('assets/media.js').read()
+assets=open('assets/media.js').read()+open('assets/extra.js').read()
 models=open('assets/models.js').read()
 for k in 'ape apelo hand lurker seeker jebodie stilt man bell'.split():
     models+=';ASSETS.models.%s="%s"'%(k,base64.b64encode(open('sculpt/models/%s.glb'%k,'rb').read()).decode())

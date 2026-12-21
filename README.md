@@ -35,7 +35,8 @@ The creatures, player, hands and bell are sculpted in code in `sculpt/`. To chan
 ## Credits
 
 - Ambient recordings: [ESC-50](https://github.com/karolpiczak/ESC-50) by Karol J. Piczak, CC BY-NC 3.0, clips originally from freesound.org. Non-commercial use only.
-- Models, CC BY, via Sketchfab/Objaverse: *Bedroom - Blender Cycles Baked* by fizzlefreshh, *Rust key* by kloworks, *Grotto Cavern Cave* by pixol3d, *Steak* by patrakeevasveta, *Polychrome Dish* by nebulousflynn, *oak trees* by bumstrum.
+- Models, CC BY, via Sketchfab/Objaverse: *Bedroom - Blender Cycles Baked* by fizzlefreshh, *Rust key* by kloworks, *Steak* by patrakeevasveta, *Polychrome Dish* by nebulousflynn, *oak trees* by bumstrum.
+- Canyon rock: *Gray Stone / Mountaincliff* by hornpipe2, OpenGameArt, CC0.
 - OpenGameArt: *Tileable Grass Textures - Set 1* by Cethiel (CC0); Eyeballs, Balloons, Inflatables, Pool ladder, Lowpoly bookshelf and Backrooms Builder Kit (CC0); Gibbet (CC BY 3.0); body-horror creatures by DiCocco (CC BY 4.0); floor and ceiling photos (CC BY 3.0).
 - Libraries: [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both MIT.
 - Jump-scare sound and some face images were found online and their owners are unknown. They are not covered by any licence here. If one is yours, open an issue and it will be credited or removed.

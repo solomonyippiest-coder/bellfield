@@ -21,6 +21,8 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
 #vr:disabled{opacity:.25;cursor:not-allowed}
 #nmrow{font-size:12px;letter-spacing:.3em;opacity:.8;text-transform:uppercase}#nm{background:#0006;border:1px solid #e6dfcf55;color:#e6dfcf;font:inherit;letter-spacing:.2em;padding:6px 10px;width:14ch;text-align:center;text-transform:uppercase;margin-left:8px}
 #menu>*{flex-shrink:0}
+#cam{position:relative;opacity:.94;width:200px;margin:0;border:1px solid #e6dfcf33;background:#000;overflow:hidden}#cam canvas{display:block;position:static;inset:auto;width:200px;height:150px;image-rendering:pixelated}#cam span{position:absolute;left:7px;font:10px 'Courier New',monospace;color:#e6dfcf;opacity:.8;letter-spacing:.06em}#camt{top:5px}#camb{bottom:5px}
+@media (min-width:860px){#cam{position:fixed;right:18px;bottom:18px}}
 #note{font-size:12px;opacity:.65;max-width:56ch;line-height:1.7}
 #mic{min-width:0;min-height:0;display:inline-block;padding:8px 14px;font-size:11px;letter-spacing:.18em;border-color:#c8321f88;color:#e6dfcf}#mic[aria-pressed=true]{background:#c8321f;color:#1a0402}
 #kick{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:#000;color:#d0d0d0;font:15px/1.8 'Courier New',monospace;text-align:center;padding:20px}
@@ -45,9 +47,10 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
   <div id="nmrow">name <input id="nm" maxlength="12" spellcheck="false" autocomplete="off"></div>
   <div id="note"></div>
   <div id="microw"><button id="mic" type="button" aria-pressed="false">let it hear you (mic)</button></div>
+  <div id="cam" aria-hidden="true"><canvas id="camc" width="200" height="150"></canvas><span id="camt"></span><span id="camb"></span></div>
   <div id="memo"></div>
   <div id="warn">Headphones on. Loud sounds, sudden flashes, distorted images. There is one server and you are put into it. Not everything you see is there.</div>
-  <div id="credit">Ambient recordings: ESC-50 by Karol J. Piczak (CC BY-NC 3.0), clips originally from freesound.org. Non-commercial use. Jump-scare sounds: cut from the reference gameplay clip supplied by the player (not ours to redistribute). Models (CC BY, via Sketchfab/Objaverse): Bedroom - Blender Cycles Baked by fizzlefreshh; Rust key by kloworks; Grotto Cavern Cave by pixol3d; Steak by patrakeevasveta; Polychrome Dish by nebulousflynn. Trees: &quot;oak trees&quot; by bumstrum (CC BY, via Sketchfab/Objaverse). Ground: &quot;Tileable Grass Textures - Set 1&quot; by Cethiel, OpenGameArt (CC0). Creature and face images (cone-head, pale face, tall figure, spiky face, mask face, grin): supplied by the player, found online, sources unknown (not ours to redistribute).<br>Press C (desktop) or A/X (VR) to fall through to the next place: Birth of Hangman, Kids Party, Tiling, Book, Hell. Ringing a bell may also take you.<br>The apes, hands, bells and every creature (Lurker, Seeker, Jebodie, the stilt thing, the man) were sculpted for this game. Models &amp; images from OpenGameArt: Eyeballs, Balloons, Inflatables, Pool ladder, Lowpoly bookshelf, Backrooms Builder Kit (CC0); Gibbet (CC-BY 3.0); body-horror creatures by DiCocco (CC-BY 4.0); floor & ceiling photos (CC-BY 3.0).</div>
+  <div id="credit">Ambient recordings: ESC-50 by Karol J. Piczak (CC BY-NC 3.0), clips originally from freesound.org. Non-commercial use. Jump-scare sounds: cut from the reference gameplay clip supplied by the player (not ours to redistribute). Models (CC BY, via Sketchfab/Objaverse): Bedroom - Blender Cycles Baked by fizzlefreshh; Rust key by kloworks; Steak by patrakeevasveta; Polychrome Dish by nebulousflynn. Trees: &quot;oak trees&quot; by bumstrum (CC BY, via Sketchfab/Objaverse). Canyon rock: &quot;Gray Stone / Mountaincliff&quot; by hornpipe2, OpenGameArt (CC0). Ground: &quot;Tileable Grass Textures - Set 1&quot; by Cethiel, OpenGameArt (CC0). Creature and face images (cone-head, pale face, tall figure, spiky face, mask face, grin): supplied by the player, found online, sources unknown (not ours to redistribute).<br>Press C (desktop) or A/X (VR) to fall through to the next place: Birth of Hangman, Kids Party, Tiling, Book, Hell. Ringing a bell may also take you.<br>The apes, hands, bells and every creature (Lurker, Seeker, Jebodie, the stilt thing, the man) were sculpted for this game. Models &amp; images from OpenGameArt: Eyeballs, Balloons, Inflatables, Pool ladder, Lowpoly bookshelf, Backrooms Builder Kit (CC0); Gibbet (CC-BY 3.0); body-horror creatures by DiCocco (CC-BY 4.0); floor & ceiling photos (CC-BY 3.0).</div>
 </div>
 <div id="hud"><div id="help">WASD walk · shift run · space jump · mouse look · F torch · E / click ring &amp; touch</div><div id="net"></div></div>
 <canvas id="grain" width="192" height="108"></canvas><div id="vig"></div><div id="cross"></div><div id="kick"></div><div id="lockhint">click to capture the mouse · esc lets go</div>
@@ -84,19 +87,15 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const r3 = n => Math.round(n * 1000) / 1000, pick = a => a[Math.random() * a.length | 0], rr = (a, b) => a + Math.random() * (b - a);
 let seed = 90210; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; // world generation: identical on every machine
-const R = 135, SPAWN = V(0, 0, 4), CP = V(-62, 0, -84);
+const R = 250, SPAWN = V(0, 0, 4), CP = V(-62, 0, -84);
 
 // ---------- terrain: rolling hills, a ravine, the chapel hill, a rim you cannot see over ----------
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
-function getH(x, z) {
-  const r = Math.hypot(x, z), f = vn(x * 0.02, z * 0.02) + vn(x * 0.05, z * 0.05) * 0.5 + vn(x * 0.12, z * 0.12) * 0.22;
-  let h = (f - 0.85) * 0.9;
-  const al = (x - 30) * 0.8 + (z - 10) * 0.6, d = (x - 30) * 0.6 - (z - 10) * 0.8 + Math.sin(al * 0.05) * 11;
-  h -= 0 * Math.exp(-(d / 7) * (d / 7));
-  h += 0 * Math.exp(-((x - CP.x) ** 2 + (z - CP.z) ** 2) / (2 * 20 * 20));
-  h *= sstep(10, 38, Math.hypot(x, z - 4));
-  return h + Math.pow(sstep(100, 150, r), 2) * 30;
+const cleft = (x, z) => { const D = 17 * sstep(-58, -112, z) * (1 - sstep(-138, -141, z)); if (D <= 0) return 0; const w = 3.1 + (vn(z * 0.15, 3) - 0.5) * 2.2; return D * (1 - sstep(w, w + 1.6 + D * 0.12, Math.abs(x - Math.sin(z * 0.09) * 1.2))); }; // the ground splits open north of where you wake up
+function getH(x, z) { // long soft hills, all alike. they die away at the edge, where the fog is
+  const r = Math.hypot(x, z), f = (vn(x * 0.012 + 5, z * 0.012 + 9) - 0.42) * 15 + (vn(x * 0.031, z * 0.031) - 0.5) * 3;
+  return f * sstep(14, 85, Math.hypot(x, z - 4)) * (1 - sstep(195, 242, r)) - (Math.abs(x) < 14 ? cleft(x, z) : 0);
 }
 CP.y = getH(CP.x, CP.z);
 
@@ -169,16 +168,26 @@ window.__stage = 'terrain';
 function loadPix(url, size, keep) { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = '#3a6'; g.fillRect(0, 0, size, size); const t = nearest(new THREE.CanvasTexture(c)); const im = new Image(); im.onload = () => { const mid = document.createElement('canvas'); mid.width = mid.height = size * 4; const mg = mid.getContext('2d'); mg.imageSmoothingQuality = 'high'; mg.drawImage(im, 0, 0, mid.width, mid.height); g.imageSmoothingQuality = 'high'; g.drawImage(mid, 0, 0, size, size); const id = g.getImageData(0, 0, size, size), d = id.data; if (!keep) for (let i = 0; i < d.length; i += 4) { const l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; d[i] = d[i] * .25 + l * .75; d[i + 1] = d[i + 1] * .25 + l * .75; d[i + 2] = d[i + 2] * .25 + l * .75; } g.putImageData(id, 0, 0); t.needsUpdate = true; }; im.src = url; return t; }
 const grassTex = loadPix(ASSETS.grass, 64, true), woodTex = loadPix(ASSETS.wood, 64), brickTex = loadPix(ASSETS.brick, 64); // full-quality photos are shipped; the game itself shrinks them to this chunky size
 for (const t of [grassTex, woodTex, brickTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
-grassTex.repeat.set(85, 85); brickTex.repeat.set(3, 2); woodTex.repeat.set(3, 3);
-const BASE_REP = new Map([[grassTex, [85, 85]], [barkTex, [1, 1]], [stoneTex, [1, 1]], [brickTex, [3, 2]], [woodTex, [3, 3]]]);
-let terrainGeo2; const terrainGeo = new THREE.PlaneGeometry(340, 340, 110, 110); terrainGeo.rotateX(-Math.PI / 2);
+grassTex.repeat.set(150, 150); brickTex.repeat.set(3, 2); woodTex.repeat.set(3, 3);
+const BASE_REP = new Map([[grassTex, [150, 150]], [barkTex, [1, 1]], [stoneTex, [1, 1]], [brickTex, [3, 2]], [woodTex, [3, 3]]]);
+let terrainGeo2; const terrainGeo = new THREE.PlaneGeometry(600, 600, 120, 120); terrainGeo.rotateX(-Math.PI / 2);
 { const p = terrainGeo.attributes.position, n = p.count; for (let i = 0; i < n; i++) p.setY(i, getH(p.getX(i), p.getZ(i))); terrainGeo.computeVertexNormals();
   terrainGeo2 = terrainGeo.toNonIndexed(); const P2 = terrainGeo2.attributes.position, N2 = terrainGeo2.attributes.normal, tri = P2.count / 3, col = new Float32Array(P2.count * 3);
   for (let i = 0; i < tri; i++) { const y = (P2.getY(i * 3) + P2.getY(i * 3 + 1) + P2.getY(i * 3 + 2)) / 3, slope = 1 - N2.getY(i * 3), j = 0.8 + hash(i, 7) * 0.4; let r = 0.62, gg = 0.66, b = 0.6;
     if (y < -1.2) { r = 0.7; gg = 0.6; b = 0.55; } if (slope > 0.12) { const k = sstep(0.12, 0.3, slope); r = lerp(r, 0.5, k); gg = lerp(gg, 0.5, k); b = lerp(b, 0.55, k); }
     for (let v = 0; v < 3; v++) { col[(i * 3 + v) * 3] = r * j; col[(i * 3 + v) * 3 + 1] = gg * j; col[(i * 3 + v) * 3 + 2] = b * j; } }
   terrainGeo2.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-const ground = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ map: grassTex, color: 0xd2ccc0 })); scene.add(ground); // smooth, one dry-grass photo crushed to small pixels; no patchwork of shaded triangles;
+const ground = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ map: grassTex, color: 0xd2ccc0 })); scene.add(ground);
+const rockTex = loadPix(ASSETS.rock, 128, true); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.minFilter = THREE.NearestMipmapLinearFilter; rockTex.generateMipmaps = true; rockTex.anisotropy = 4;
+{ // the cleft: a finer patch of ground, let into the big one
+  const X0 = 20, ZA = -160, ZB = -50, P = terrainGeo.attributes.position, I = terrainGeo.index.array, keep = []; for (let t = 0; t < I.length; t += 3) { const cx = (P.getX(I[t]) + P.getX(I[t + 1]) + P.getX(I[t + 2])) / 3, cz = (P.getZ(I[t]) + P.getZ(I[t + 1]) + P.getZ(I[t + 2])) / 3; if (Math.abs(cx) < X0 && cz > ZA && cz < ZB) continue; keep.push(I[t], I[t + 1], I[t + 2]); } terrainGeo.setIndex(keep);
+  const hx = [0, 1, 1.8, 2.4]; for (let x = 2.8; x < 7; x += 0.35) hx.push(x); hx.push(7.6, 9, 12, 16, 20, 20.4); const xs = [...hx.slice(1).reverse().map(v => -v), ...hx], zs = [ZA - 0.4]; for (let z = ZA; z <= ZB; z += z > -143 && z < -136 ? 0.5 : 2) zs.push(z); zs.push(ZB + 0.4);
+  const lin = (a, f) => { const i = Math.floor(a / 5) * 5, t = (a - i) / 5; return f(i) * (1 - t) + f(i + 5) * t; }, edgeH = (x, z) => Math.abs(x) >= X0 ? lin(z, q => getH(Math.sign(x) * X0, q)) : z <= ZA ? lin(x, q => getH(q, ZA)) : z >= ZB ? lin(x, q => getH(q, ZB)) : getH(x, z); /* the rim follows the big ground's straight edges exactly */
+  const pos = [], uvG = [], uvR = [], col = [], G = [], K = [], W = xs.length; for (const z of zs) for (const x of xs) { const c = Math.abs(x) < 14 ? cleft(x, z) : 0, sk = Math.abs(x) > X0 || z < ZA || z > ZB; pos.push(x, edgeH(x, z) - (sk ? 1 : 0), z); uvG.push((x + 300) / 600, 1 - (z + 300) / 600); uvR.push((z < -136 ? x : z) / 5, (z < -136 ? c : Math.abs(x) + c) / 5); const q = lerp(0.75, 0.05, sstep(2, 15, c)) * (0.85 + 0.3 * hash(z * 2 | 0, x * 9 | 0)); col.push(q * 0.62, q * 0.5, q * 0.36); }
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1, deep = Math.max(...[a, b, c, d].map(k => Math.abs(pos[k * 3]) < 14 ? cleft(pos[k * 3], pos[k * 3 + 2]) : 0)); (deep > 0.35 ? K : G).push(a, c, b, b, c, d); }
+  const mk = (ix, uv, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(G.concat(K)); g.computeVertexNormals(); g.setIndex(ix); scene.add(new THREE.Mesh(g, mat)); };
+  mk(G, uvG, ground.material); mk(K, uvR, new THREE.MeshLambertMaterial({ map: rockTex, vertexColors: true })); }
+// smooth, one dry-grass photo crushed to small pixels; no patchwork of shaded triangles;
 const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 14, 8), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -2; scene.add(dome);
 const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 8, 6), new THREE.MeshBasicMaterial({ map: moonTex, fog: false })); moon.position.set(-190, 250, -230); scene.add(moon);
 
@@ -473,7 +482,7 @@ function poseGorilla(a) {
   const H = a.head.position; T1.set(0, 0, -1).applyQuaternion(a.head.quaternion);
   let dy = Math.atan2(-T1.x, -T1.z) - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += a.yawed ? dy * 0.25 : dy; a.yawed = true; TQ.setFromAxisAngle(UPV, a.yaw);
   const rot = (x, y, z) => T2.set(x, y, z).applyQuaternion(TQ);
-  const gy = H.x > 2500 ? (a.floorY ?? 0) : getH(H.x, H.z); // below ground every place has its own floor
+  const gy = H.x > 2500 ? (a.floorY ?? (LEV[JEBL].H && H.x > CAVE_X(JEBL) - 90 ? LEV[JEBL].H(H.x, H.z) : 0)) : getH(H.x, H.z); // below ground every place has its own floor
   if (a.rig) poseApe(a, gy);
   if (a.beam.visible) { const hd = a.torchHand === 2 ? a.lh : a.rh; a.beam.position.copy(hd.position); a.beam.quaternion.copy(hd.quaternion); }
 }
@@ -512,13 +521,16 @@ onModels(() => { if (!MDL.oak) return; const t = inst('oak', 15, { mats: true })
   const RW = 128, RH = Math.round(128 * h / w), rt = new THREE.WebGLRenderTarget(RW, RH, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }); const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), oldFog = ts.fog;
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(ts, oc); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
   mg.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-  const pts = []; for (let tries = 0; pts.length < 90 && tries < 2000; tries++) { const a = rnd() * 6.283, r = 82 + rnd() * 42, x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 78) < 16) continue; if (pts.some(q => Math.hypot(q[0] - x, q[1] - z) < 6)) continue; pts.push([x, z, 0.75 + rnd() * 0.6, rnd() < 0.5 ? -1 : 1]); }
+  const pts = []; // the same tree, over and over: one dead straight avenue through the whole world, one orchard nobody planted, and a few on their own
+  for (let z = -156; z <= 214; z += 10) if (Math.abs(z - 4) > 15) pts.push([-13, z, 0.9, 1], [13, z, 0.9, 1]);
+  for (let x = 85; x <= 185; x += 20) for (let z = -70; z <= 70; z += 20) pts.push([x, z, 0.8, 1]);
+  for (let tries = 0, n = 0; n < 34 && tries < 2000; tries++) { const a = rnd() * 6.283, d = 60 + rnd() * 160, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 30 || (x > 60 && Math.abs(z) < 90) || pts.some(q => Math.hypot(q[0] - x, q[1] - z) < 26)) continue; n++; pts.push([x, z, 0.9 + rnd() * 0.5, 1]); }
   const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0); const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5, transparent: false }), pts.length); im.frustumCulled = false; im.userData.pts = pts; scene.add(im); TREELINE.push(im); faceTrees(true); });
 // the safe place, once in a long while, is not: while you are not looking, the treeline comes in
 const FIELDX = { t: 0, done: false, missed: false, moved: null, seen: 0, away: 0 };
 function stepFieldX(dt) { if (CAVE.on || !TREELINE.length) return; const P = TREELINE[0].userData.pts; FIELDX.t += dt; headWorld(_a); camera.getWorldDirection(_d);
   if (!FIELDX.done && !FIELDX.moved && (FIELDX.missed || (FIELDX.t > 480 && Math.random() < dt / 240))) { FIELDX.done = true; FIELDX.missed = false; FIELDX.moved = []; const back = Math.atan2(-_d.z, -_d.x);
-    P.forEach((q, i) => { const a = Math.atan2(q[1] - _a.z, q[0] - _a.x); let da = Math.atan2(Math.sin(a - back), Math.cos(a - back)); if (Math.abs(da) < 0.75) { const r = rr(24, 34); FIELDX.moved.push([i, q[0], q[1]]); q[0] = _a.x + Math.cos(a) * r; q[1] = _a.z + Math.sin(a) * r; } }); faceTrees(true); FIELDX.seen = 0; FIELDX.away = 0; return; }
+    P.forEach((q, i) => { const a = Math.atan2(q[1] - _a.z, q[0] - _a.x); let da = Math.atan2(Math.sin(a - back), Math.cos(a - back)); if (Math.abs(da) < 0.75 && FIELDX.moved.length < 24) { const r = rr(24, 34); FIELDX.moved.push([i, q[0], q[1]]); q[0] = _a.x + Math.cos(a) * r; q[1] = _a.z + Math.sin(a) * r; } }); faceTrees(true); FIELDX.seen = 0; FIELDX.away = 0; return; }
   if (FIELDX.moved) { const any = FIELDX.moved.some(([i]) => viewDot(_F1.set(P[i][0], getH(P[i][0], P[i][1]) + 5, P[i][1])) > 0.8); if (any) FIELDX.seen += dt; else if (FIELDX.seen > 1.5) FIELDX.away += dt;
     if (FIELDX.away > 1.2 || FIELDX.t > 1e9) { for (const [i, x, z] of FIELDX.moved) { P[i][0] = x; P[i][1] = z; } FIELDX.moved = null; faceTrees(true); } } }
 // a child's laugh from a corner (Kids Party, Tiling, Hell): a pale face peeks, and is gone the moment you look
@@ -591,13 +603,18 @@ const presenting = () => renderer.xr.isPresenting;
 function haptic(h, s = 0.6, ms = 60) { try { const g = h.src && h.src.gamepad; if (!g) return; const a = g.hapticActuators && g.hapticActuators[0]; if (a && a.pulse) a.pulse(s, ms); else if (g.vibrationActuator) g.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: s }); } catch (e) {} }
 const keys = new Set(); let yaw = 0, pitch = 0, snapLock = false; const pv = V(); let vy = 0, grounded = true;
 function headWorld(o) { return camera.getWorldPosition(o); }
-function bump() { headWorld(_a); const gh = groundH(_a.x, _a.z);
+function bump(vr = false) { headWorld(_a);
+  if (!CAVE.on || LEV[CAVE.layer].H) { /* rock faces: too steep to walk up. climb */ const q = rig.position, S = bump.s || (bump.s = { x: q.x, z: q.z }), dx = q.x - S.x, dz = q.z - S.z, d = Math.hypot(dx, dz);
+    if (d > 1e-5 && d < 1.5) { const ox = _a.x - q.x, oz = _a.z - q.z, lim = vr ? _a.y - 0.3 : q.y + 0.75, a = vr ? 0.06 : 0.35, no = (X, Z, ux, uz) => groundH(X + ox + ux * a, Z + oz + uz * a) > lim;
+      if (no(q.x, q.z, dx / d, dz / d)) { if (Math.abs(dx) > 1e-5 && !no(q.x, S.z, Math.sign(dx), 0)) q.z = S.z; else if (Math.abs(dz) > 1e-5 && !no(S.x, q.z, 0, Math.sign(dz))) q.x = S.x; else { q.x = S.x; q.z = S.z; } } }
+    if (CAVE.on) { const m = CAVE_X(CAVE.layer) + CAN.cx(_a.z), ex = clamp(_a.x, m - 48, m + 48) - _a.x, ez = clamp(_a.z, -23, 224) - _a.z; q.x += ex; q.z += ez; } /* the top of the canyon has an end too */
+    S.x = q.x; S.z = q.z; headWorld(_a); } else bump.s = null;
   for (const t of TREES) { const dx = _a.x - t.x, dz = _a.z - t.z, d = Math.hypot(dx, dz); if (d < 0.5) { const k = (0.5 - d) / (d || 1); rig.position.x += dx * k; rig.position.z += dz * k; _a.x += dx * k; _a.z += dz * k; } }
   for (const c of COLS) if (_a.x > c[0] && _a.x < c[1] && _a.z > c[2] && _a.z < c[3] && rig.position.y + 1.3 > c[4] && rig.position.y < c[5]) { const l = _a.x - c[0], r = c[1] - _a.x, f = _a.z - c[2], b = c[3] - _a.z, m = Math.min(l, r, f, b); if (m === l) rig.position.x -= l; else if (m === r) rig.position.x += r; else if (m === f) rig.position.z -= f; else rig.position.z += b; }
   if (GRIDS.length) { headWorld(_a); const ox = _a.x - rig.position.x, oz = _a.z - rig.position.z; const L = bump.last || (bump.last = { x: rig.position.x, z: rig.position.z });
     if (gridHit(_a.x, _a.z, 0.28)) { if (!gridHit(rig.position.x + ox, L.z + oz, 0.28)) rig.position.z = L.z; else if (!gridHit(L.x + ox, rig.position.z + oz, 0.28)) rig.position.x = L.x; else { rig.position.x = L.x; rig.position.z = L.z; } headWorld(_a); }
     L.x = rig.position.x; L.z = rig.position.z; }
-  const rad = CAVE.on ? 0 : Math.hypot(_a.x, _a.z); if (rad > R) { const k = R / rad; rig.position.x -= _a.x * (1 - k); rig.position.z -= _a.z * (1 - k); } }
+  const rad = CAVE.on ? 0 : Math.hypot(_a.x, _a.z); if (rad > R) { const k = 1 + (R - 2) / rad; rig.position.x -= _a.x * k; rig.position.z -= _a.z * k; bump.s = null; } } /* no wall: you walk into the fog and out of it on the far side */
 function turnRig(a) { headWorld(_b); rig.rotation.y += a; rig.updateMatrixWorld(true); headWorld(_c); rig.position.x += _b.x - _c.x; rig.position.z += _b.z - _c.z; }
 function stepMove(dt, wish, jump) {
   const spd = Math.hypot(wish.x, wish.z);
@@ -614,7 +631,7 @@ const GT = { v: V(), hist: [], was: 0, body: 0.72, r: 0.06, max: 6.5 }, _g1 = V(
 function gtHit(p) { const x = p.x, y = p.y, z = p.z, r = GT.r; if (y - r < groundH(x, z)) return true; if (GRIDS.length && gridHit(x, z, 0.05)) return true; const top = CAVE.on && LEV[CAVE.layer].top; if (top && y + r > top) return true;
   for (const c of COLS) if (x > c[0] - r && x < c[1] + r && z > c[2] - r && z < c[3] + r && y > c[4] && y < c[5]) return true; return false; }
 function gtSweep(a, b, out) { const n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.05)); for (let i = 1; i <= n; i++) { out.lerpVectors(a, b, i / n); if (!gtHit(out)) continue; let lo = (i - 1) / n, hi = i / n; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; out.lerpVectors(a, b, m); if (gtHit(out)) hi = m; else lo = m; } out.lerpVectors(a, b, lo); return true; } out.copy(b); return false; }
-function gtGrip(p, cur) { const dx = cur.x - p.x, dz = cur.z - p.z; for (let i = 0; i < 8; i++) { const a = i * 0.7854, nx = Math.cos(a), nz = Math.sin(a); if (dx * nx + dz * nz > -0.035 && (GRIDS.length && gridHit(p.x + nx * 0.12, p.z + nz * 0.12, 0.05)) && !gridHit(p.x - nx * 0.12, p.z - nz * 0.12, 0.05)) return true; } return false; } // a palm on a wall keeps its hold until you pull it away
+function gtGrip(p, cur) { const dx = cur.x - p.x, dz = cur.z - p.z; for (let i = 0; i < 8; i++) { const a = i * 0.7854, nx = Math.cos(a), nz = Math.sin(a); if (dx * nx + dz * nz > -0.035 && ((gridHit(p.x + nx * 0.12, p.z + nz * 0.12, 0.05) && !gridHit(p.x - nx * 0.12, p.z - nz * 0.12, 0.05)) || (groundH(p.x + nx * 0.14, p.z + nz * 0.14) > p.y + 0.12 && groundH(p.x - nx * 0.1, p.z - nz * 0.1) < p.y))) return true; } return false; } // a palm on a wall keeps its hold until you pull it away
 function gtReset() { GT.v.set(0, 0, 0); GT.hist.length = 0; GT.was = 0; for (const h of hands) { h.gp = null; h.touch = false; } }
 function gtHand(h, out) { h.grip.getWorldPosition(out); headWorld(_g4); _g4.y -= 0.15; out.sub(_g4); const l = out.length(); if (l > 1) out.multiplyScalar(1 / l); return out.add(_g4); }
 function stepGT(dt, walk) { dt = Math.max(dt, 0.001); rig.updateMatrixWorld(true); const g = 2 * 9.8 * dt * dt; let n = 0; _gm.set(0, 0, 0);
@@ -623,7 +640,7 @@ function stepGT(dt, walk) { dt = Math.max(dt, 0.001); rig.updateMatrixWorld(true
   for (const h of hands) { if (!h.grip.visible) { h.gp = null; h.touch = h.on = false; continue; } const cur = gtHand(h, _g1); if (!h.gp || h.gp.distanceTo(cur) > 1.3 || stick) { h.gp = (h.gp || V()).copy(cur); headWorld(_g3); _g3.y -= 0.15; gtSweep(_g3, cur, h.gp); h.on = false; if (stick) { h.touch = false; continue; } }
     if (gtHit(h.gp)) { headWorld(_g3); _g3.y -= 0.15; gtSweep(_g3, _g2.copy(h.gp), h.gp); } _g2.copy(cur); _g2.y -= g; let hit = gtSweep(h.gp, _g2, _g3); if (!hit && h.touch && gtGrip(h.gp, cur)) hit = true; h.on = hit; if (hit) { _gm.add(h.touch ? h.gp : _g3).sub(cur); n++; } }
   if (n) { _gm.divideScalar(n); GT.v.set(0, 0, 0); } else { GT.v.y -= 9.8 * dt; _gm.copy(GT.v).multiplyScalar(dt); } if (stick) _gm.addScaledVector(walk, dt); const ml = _gm.length(); if (ml > 0.35) _gm.multiplyScalar(0.35 / ml);
-  rig.position.add(_gm); rig.updateMatrixWorld(true); bump(); rig.updateMatrixWorld(true); headWorld(_g1); const floor = groundH(_g1.x, _g1.z) - camera.position.y + GT.body; let low = false; if (rig.position.y <= floor) { rig.position.y = floor; low = true; }
+  rig.position.add(_gm); rig.updateMatrixWorld(true); bump(true); rig.updateMatrixWorld(true); headWorld(_g1); const floor = groundH(_g1.x, _g1.z) - camera.position.y + GT.body; let low = false; if (rig.position.y <= floor) { rig.position.y = floor; low = true; }
   const top = CAVE.on && LEV[CAVE.layer].top; if (top && camera.position.y + rig.position.y > top - 0.18) { rig.position.y = top - 0.18 - camera.position.y; if (GT.v.y > 0) GT.v.y = 0; } rig.updateMatrixWorld(true);
   const rx = (rig.position.x - x0) / dt, ry = (rig.position.y - y0) / dt, rz = (rig.position.z - z0) / dt; if (low && !n) { if (GT.v.y < -4) playSnd('thud', { vol: 0.25, rate: 1.4 }); GT.v.y = Math.max(0, GT.v.y); const f = Math.exp(-dt * 5); GT.v.x *= f; GT.v.z *= f; }
   if (!n && !stick) { if (Math.abs(rx) < Math.abs(GT.v.x) * 0.5) GT.v.x *= 0.2; if (Math.abs(rz) < Math.abs(GT.v.z) * 0.5) GT.v.z *= 0.2; } // ran into a wall
@@ -701,7 +718,7 @@ function localCaught() {
 // ---------- the cave layers: dark, quiet, rusted; something that looks like a person waits in them ----------
 const CAVE = { txtT: 0, txtK: 0, on: false, layer: 0, red: 0, redA: 0, t: 0, nextNoise: 8, mon: null, state: 'none', timer: 0, seen: 0, kid: null };
 const CAVE_X = l => 3000 + l * 400, CAVE_HALF = 34, RED_FOG = new THREE.Color(0x600000), RED_FOG2 = new THREE.Color(0xff1a10);
-const groundH = (x, z) => CAVE.on ? 0 : getH(x, z);
+const groundH = (x, z) => { if (!CAVE.on) return getH(x, z); const f = LEV[CAVE.layer].H; return f ? f(x, z) : 0; };
 const redM = new THREE.Mesh(new THREE.SphereGeometry(0.41, 12, 8), new THREE.MeshBasicMaterial({ color: 0xaa0000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false })); redM.renderOrder = 996; camera.add(redM);
 const cTextCv = document.createElement('canvas'); cTextCv.width = 1024; cTextCv.height = 320; const cTextCtx = cTextCv.getContext('2d'), cTextTex = new THREE.CanvasTexture(cTextCv), CT_LINES = ['FIND UNREAL ONE', 'IT KILL YOU NOW', 'KILL KILL KILL KILL KILL KILL'];
 const cTextM = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), new THREE.MeshBasicMaterial({ map: cTextTex, transparent: true, depthTest: false, depthWrite: false, fog: false })); cTextM.position.z = -0.55; cTextM.renderOrder = 999; cTextM.visible = false; camera.add(cTextM);
@@ -717,7 +734,7 @@ const LEV = [
   { name: 'TILING', fog: 0x0c0c0d, near: 4, far: 34, hemi: 0xa8f0ec, hi: 1.0, gnd: 0x101818, sat: 1.0, mon: true },
   { name: 'BOOK', fog: 0x050403, near: 1.5, far: 9, hemi: 0xffb070, hi: 1.7, gnd: 0x2a1a0c, sat: 1.0, mon: false, hush: true },
   { name: 'HELL', fog: 0x080000, near: 2, far: 22, hemi: 0xff5030, hi: 1.1, gnd: 0x200000, mon: true, kids: 0.16, hell: true }];
-const NLEV = LEV.length; LEV.push({ name: 'BEDROOM', fog: 0x000000, near: 2.5, far: 11, hemi: 0x506070, hi: 0.5, gnd: 0x101010, sat: 1.3, mon: false, bed: true }); const BEDL = LEV.length - 1; LEV.push({ name: 'DEEP', fog: 0x000000, near: 3, far: 24, hemi: 0x9a8670, hi: 0.75, gnd: 0x141008, sat: 1.0, mon: false, jeb: true }); const JEBL = LEV.length - 1;
+const NLEV = LEV.length; LEV.push({ name: 'BEDROOM', fog: 0x000000, near: 2.5, far: 11, hemi: 0x506070, hi: 0.5, gnd: 0x101010, sat: 1.3, mon: false, bed: true }); const BEDL = LEV.length - 1; LEV.push({ name: 'DEEP', fog: 0x6e675b, near: 8, far: 185, hemi: 0xd0c0a8, hi: 1.15, gnd: 0x1c1610, sat: 1.0, mon: false, jeb: true }); const JEBL = LEV.length - 1;
 for (let l = 1; l < LEV.length; l++) { LEV[l].spawn = V(CAVE_X(l), 0, 0); LEV[l].bounds = [CAVE_X(l) - 30, CAVE_X(l) + 30, -30, 30]; LEV[l].props = []; }
 const GRIDS = []; // per room maze: a 20 cm floor grid marking where real wall surfaces stand
 function buildGrid(root) { root.updateMatrixWorld(true); const B = new THREE.Box3().setFromObject(root), c = 0.2, w = Math.ceil((B.max.x - B.min.x) / c) + 2, h = Math.ceil((B.max.z - B.min.z) / c) + 2, a = new Uint8Array(w * h), G = { x0: B.min.x - c, z0: B.min.z - c, c, w, h, a };
@@ -732,7 +749,7 @@ function buildGrid(root) { root.updateMatrixWorld(true); const B = new THREE.Box
   GRIDS.push(G); return G; }
 function gridHit(x, z, r = 0.25) { for (const G of GRIDS) { const gx = (x - G.x0) / G.c, gz = (z - G.z0) / G.c; if (gx < -3 || gz < -3 || gx > G.w + 3 || gz > G.h + 3) continue; const R2 = Math.ceil(r / G.c); const cx = Math.floor(gx), cz = Math.floor(gz);
   for (let j = -R2; j <= R2; j++) for (let i = -R2; i <= R2; i++) { const X = cx + i, Z = cz + j; if (X < 0 || Z < 0 || X >= G.w || Z >= G.h || !G.a[Z * G.w + X]) continue; const dx = (X + 0.5) * G.c + G.x0 - x, dz = (Z + 0.5) * G.c + G.z0 - z; if (dx * dx + dz * dz < (r + G.c * 0.5) ** 2) return true; } } return false; }
-const inCaveWall = (x, z) => { if (gridHit(x, z, 0.2)) return true; for (const c of COLS) if (x > c[0] && x < c[1] && z > c[2] && z < c[3] && c[5] - c[4] > 2) return true; return false; };
+const inCaveWall = (x, z) => { if (CAVE.on && LEV[CAVE.layer].H && LEV[CAVE.layer].H(x, z) > 1.1) return true; if (gridHit(x, z, 0.2)) return true; for (const c of COLS) if (x > c[0] && x < c[1] && z > c[2] && z < c[3] && c[5] - c[4] > 2) return true; return false; };
 function openNear(l, cx, cz, rMin, rMax) { const b = LEV[l].bounds; for (let i = 0; i < 80; i++) { const a = Math.random() * 6.28, d = rr(rMin, rMax), x = clamp(cx + Math.cos(a) * d, b[0], b[1]), z = clamp(cz + Math.sin(a) * d, b[2], b[3]); if (!inCaveWall(x, z) && !inCaveWall(x + 0.6, z) && !inCaveWall(x - 0.6, z) && !inCaveWall(x, z + 0.6) && !inCaveWall(x, z - 0.6)) return V(x, 0, z); } return null; }
 function findMat(name, re) { let f = null; if (MDL[name]) MDL[name].scene.traverse(o => { if (!f && o.isMesh) for (const m of [].concat(o.material)) if (re.test(m.name) || (m.map && re.test(m.map.name || ''))) f = m; }); return f; }
 function mergeByMat(root) { // many downloaded pieces -> one mesh per material (Quest can't afford thousands of draw calls)
@@ -802,36 +819,59 @@ onModels(() => { // THE BEDROOM: a real, baked, night-time bedroom (downloaded);
   for (const kl of [2, 3, 4, 5]) { const g = inst('key', 0.125, { mats: true }); g.traverse(x => { if (x.isMesh) for (const m of [].concat(x.material)) { if (m.emissive) { m.emissive.set(0x6a3a18); m.emissiveIntensity = 1; } } }); const w = new THREE.Group(); g.rotation.x = Math.PI / 2; w.add(g); w.visible = false; scene.add(w); KEYS.push({ g: w, l: kl, cool: 0 }); }
 });
 const EXITS = [];
+function walkTo(l, sx, sz, max, dMin, dMax) { /* a clear spot you can really walk to in under max metres, not one that is only near through a wall */
+  const c = 0.25, b = LEV[l].bounds, a0 = Math.round(sx / c), b0 = Math.round(sz / c), Q = [[a0, b0, 0]], seen = new Set([a0 + ',' + b0]), out = [], solid = (x, z, r) => gridHit(x, z, r) || COLS.some(q => x > q[0] - r && x < q[1] + r && z > q[2] - r && z < q[3] + r);
+  for (let k = 0; k < Q.length; k++) { const [i, j, m] = Q[k], x = i * c, z = j * c, d = Math.hypot(x - sx, z - sz); if (d > dMin && d < dMax) out.push(V(x, 0, z)); if (m * c >= max) continue;
+    for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = i + u, Z = j + v, h = X + ',' + Z; if (seen.has(h) || X * c < b[0] || X * c > b[1] || Z * c < b[2] || Z * c > b[3] || solid(X * c, Z * c, 0.3)) continue; seen.add(h); Q.push([X, Z, m + 1]); } }
+  for (let n = 0; n < 60 && out.length; n++) { const q = out.splice(Math.random() * out.length | 0, 1)[0]; if (!solid(q.x, q.z, 0.7)) return q; } return null; }
 onModels(() => { // a way out of every hidden place: the bedroom's own door model, standing alone, marked EXIT
   if (!BED.door) return; const src = BED.door, db = new THREE.Box3().setFromObject(src), dh = db.max.y - db.min.y || 2;
-  for (const l of [1, 2, 3, 4, 5, BEDL]) { const sp = LEV[l].spawn; if (!sp) continue; let p = null;
+  for (const l of [1, 2, 3, 4, 5, BEDL]) { const sp = LEV[l].spawn; if (!sp) continue; let p = l === BEDL ? null : walkTo(l, sp.x, sp.z, 7, 2.4, 5);
     for (let i = 0; i < 60 && !p; i++) { const q = openNear(l, sp.x, sp.z, l === BEDL ? 1.1 : 2.2, l === BEDL ? 2.2 : 4); if (q && !gridHit(q.x, q.z, 0.7) && (l !== BEDL || !BED.dc || Math.hypot(q.x - BED.dc.x, q.z - BED.dc.z) > 1.6)) p = q; }
-    if (!p) continue; const m = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ map: [].concat(src.material)[0].map || null, color: 0xb8b0a0, side: THREE.DoubleSide })); const w = new THREE.Group(), inner = new THREE.Group(); inner.add(m);
+    if (!p) continue; const m = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ map: [].concat(src.material)[0].map || null, color: 0xb8b0a0, side: THREE.DoubleSide })); const w = new THREE.Group(), inner = new THREE.Group(); inner.add(m); if (!FDOOR.src) FDOOR.src = w;
     m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); inner.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(inner), c2 = b2.getCenter(V()); inner.position.set(-c2.x, -b2.min.y, -c2.z); w.add(inner); const s2 = b2.getSize(V()), thinX = s2.x < s2.z; w.scale.setScalar(2.1 / dh);
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: textTex('EXIT', '#ff3a2a'), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); tag.position.set(p.x, 2.45, p.z);
     w.position.set(p.x, 0, p.z); tag.rotation.y = Math.atan2(sp.x - p.x, sp.z - p.z); w.rotation.y = tag.rotation.y - (thinX ? Math.PI / 2 : 0); scene.add(w, tag); LEV[l].props.push(w); EXITS.push({ l, p, armed: false, arm: Math.min(2.2, Math.hypot(sp.x - p.x, sp.z - p.z) * 0.85) }); }
 });
+// two doors standing in the grass, a long way apart. they are the same door
+const FDOOR = { src: null, at: [[-128, 46], [135, -40]], on: true, cool: 0 };
+onModels(() => { if (!FDOOR.src) return; for (const [x, z] of FDOOR.at) { const d = FDOOR.src.clone(true); d.traverse(m => { if (!m.isMesh) return; const g = m.geometry = m.geometry.clone(), P = g.attributes.position; g.computeBoundingBox(); const b = g.boundingBox, sz = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], ax = [0, 1, 2].sort((i, j) => sz[j] - sz[i]), lo = [b.min.x, b.min.y, b.min.z], uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const q = [P.getX(i), P.getY(i), P.getZ(i)]; uv[i * 2] = (q[ax[1]] - lo[ax[1]]) / sz[ax[0]] * 0.4; uv[i * 2 + 1] = (q[ax[0]] - lo[ax[0]]) / sz[ax[0]] * 0.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); m.material = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xf4ecd8, emissive: 0x3a382f, side: THREE.DoubleSide }); }); d.position.set(x, getH(x, z) - 0.02, z); d.rotation.y = 0.6; scene.add(d); } });
+function stepFDoor(dt) { if (!FDOOR.src || CAVE.on) return; headWorld(_a); let near = 99; FDOOR.at.forEach((q, i) => { const d = Math.hypot(_a.x - q[0], _a.z - q[1]); near = Math.min(near, d); if (d < 0.7 && FDOOR.on) { FDOOR.on = false; const t = FDOOR.at[1 - i]; rig.position.x += t[0] - q[0]; rig.position.z += t[1] - q[1]; rig.position.y = getH(t[0], t[1]); bump.s = null; near = 0; flash(0x000000, 1, 0.35); playSnd('creak', { vol: 0.7, rate: 0.8 }); } }); if (near > 2) FDOOR.on = true; }
 function stepExits() { headWorld(_a); for (const e of EXITS) { if (e.l !== CAVE.layer) continue; const d = Math.hypot(_a.x - e.p.x, _a.z - e.p.z); if (d > e.arm) e.armed = true; if (e.armed && d < 0.75 && CAVE.t > 1.2 && !(LEV[e.l].bed && BED.phase === 'burst')) { e.armed = false; playSnd('creak', { vol: 0.7 }); setCave(0); return true; } } return false; }
 const JEB = { meat: 0, onPlate: 0, steaks: [] };
-onModels(() => { // THE DEEP CAVE: a downloaded rock grotto, a china plate in the middle, and JEBODIE, who is always hungry
-  const l = JEBL, o = CAVE_X(l); const cave = place(l, inst('cave', 7.6, { mats: true }), V(o, 0, 0), 0); cave.updateMatrixWorld(true); buildGrid(cave);
-  const B = new THREE.Box3().setFromObject(cave); LEV[l].bounds = [B.min.x + 1, B.max.x - 1, B.min.z + 1, B.max.z - 1]; JEB.zIn = B.min.z; JEB.zFar = B.max.z;
-  LEV[l].spawn = openNear(l, o, B.min.z + 4.5, 0, 2.5) || V(o, 0, B.min.z + 4.5);
-  JEB.plate = place(l, inst('plate', 0.06, { mats: true }), V(o, 0.02, (B.min.z + B.max.z) / 2), 0); JEB.plate.scale.multiplyScalar(2.6); for (const q of [JEB.plate]) q.traverse(x => { if (x.isMesh) { const m0 = [].concat(x.material)[0]; x.material = new THREE.MeshBasicMaterial({ map: m0.map, color: 0x8a8a8a }); } });
-  JEB.onP = place(l, inst('steak', 0.05, { mats: true }), V(o, 0.12, (B.min.z + B.max.z) / 2), 0.4); JEB.onP.scale.multiplyScalar(2.4); JEB.onP.visible = false; JEB.onP.traverse(x => { if (x.isMesh) { const m0 = [].concat(x.material)[0]; x.material = new THREE.MeshBasicMaterial({ map: m0.map, color: 0x9a9a9a }); } });
-  { const rc = new THREE.Raycaster(), floorAt = (x, z) => { rc.set(V(x, 6, z), V(0, -1, 0)); const h = rc.intersectObject(cave, true).filter(q => q.point.y < 5); return h.length ? h[h.length - 1].point.y : 0; };
-    JEB.floorAt = floorAt; const fy = floorAt(JEB.plate.position.x, JEB.plate.position.z); JEB.plate.position.y = fy + 0.02; JEB.onP.position.y = fy + 0.1; }
-  JEB.rig = mkRig('jebodie', 2.7, { em: 0.62 }); JEB.mon = JEB.rig.g;
+// THE CANYON: fifty metres of rock on both sides, a strip of sky, a china plate on the floor of it, and JEBODIE, who is always hungry
+const CAN = { zA: -30, dz: 2.2, n: 124, W: 0, X: [], Y: [], cx: z => Math.sin(z * 0.022) * 15 * sstep(0, 50, z) };
+function buildCanyon(o) {
+  const wall = [[1.2, 0.35], [2.4, 1.2], [2.9, 3.4], [3.2, 6], [3.6, 9], [3.9, 12], [5.4, 12.6], [7, 13], [7.4, 16], [7.7, 19.5], [8.1, 23], [8.4, 27], [10, 27.6], [12, 28.2], [12.4, 32], [12.8, 37], [13.4, 42], [13.9, 47], [16, 49], [24, 50], [46, 51]], fl = [0, 0.3, 0.6, 0.85, 1], M = fl.length - 1 + wall.length;
+  const pos = [], uv = [], col = [], ix = [], N = CAN.W = M * 2 + 1; let v0 = [0]; { let v = 0, a = 0, b = 0; for (let k = 1; k <= M; k++) { const [x, y] = k < fl.length ? [fl[k] * 13, 0] : [13 + wall[k - fl.length][0], wall[k - fl.length][1]]; v += Math.hypot(x - a, y - b); a = x; b = y; v0.push(v / 7); } }
+  for (let i = 0; i < CAN.n; i++) { const z = CAN.zA + i * CAN.dz, X = new Float32Array(N), Y = new Float32Array(N), c = CAN.cx(z), cap = 50 * Math.max(sstep(-22, -27, z), sstep(218, 232, z));
+    for (const s of [-1, 1]) { const w = lerp(1.7, 12 + (vn(z * 0.045, s * 7 + 20) - 0.5) * 13 - 6 * Math.exp(-(((z - 105) / 16) ** 2)) + 9 * sstep(130, 175, z), sstep(-13, 16, z)); let px = 0;
+      for (let k = 0; k <= M; k++) { let x, y; if (k < fl.length) { x = fl[k] * w; y = (vn(z * 0.3 + 9, s * x * 0.3 + 40) - 0.5) * 0.35 * sstep(-6, 6, z); } else { const q = k - fl.length, g = Math.min(1, (q + 1) / 3); x = w + wall[q][0] + ((vn(z * 0.1 + s * 31 + 90, q * 0.45) - 0.5) * 5 + (vn(z * 0.33 + 7, q * 1.3 + s * 9 + 30) - 0.5) * 1.6) * g; y = wall[q][1] + (vn(z * 0.05 + 60, q * 0.4 + s * 5 + 12) - 0.5) * 4 * g; }
+        if (k) x = Math.max(x, px + 0.14); px = x; const j = M + s * k; X[j] = c + s * x; Y[j] = Math.max(y, cap + y * 0.1 * (cap > 0 ? 1 : 0)); } }
+    CAN.X.push(X); CAN.Y.push(Y);
+    for (let j = 0; j < N; j++) { const k = Math.abs(j - M), y = Y[j]; pos.push(o + X[j], y, z); uv.push(z / 7, v0[k]); const band = 0.78 + 0.34 * hash(Math.floor((y + vn(z * 0.02, 4) * 5) / 2.6), 5), li = lerp(0.62, 1.25, sstep(-2, 46, y)) * band * (0.9 + 0.2 * hash(i, j)); col.push(li, li * 0.88, li * 0.74); }
+    if (i) for (let j = 0; j < N - 1; j++) { const a = (i - 1) * N + j, b = a + 1, c2 = a + N, d = c2 + 1; ix.push(a, c2, b, b, c2, d); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals();
+  const at = (i, x) => { const X = CAN.X[i], Y = CAN.Y[i], n = X.length; if (x <= X[0]) return Y[0]; if (x >= X[n - 1]) return Y[n - 1]; let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (X[m] <= x) a = m; else b = m; } return Y[a] + (Y[b] - Y[a]) * (x - X[a]) / (X[b] - X[a] || 1); };
+  CAN.H = (x, z) => { const f = (z - CAN.zA) / CAN.dz, i = Math.floor(f); if (i < 0 || i >= CAN.n - 1) return 50; const t = f - i; return at(i, x - o) * (1 - t) + at(i + 1, x - o) * t; };
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: rockTex, vertexColors: true, side: THREE.DoubleSide })); }
+onModels(() => {
+  const l = JEBL, o = CAVE_X(l), L = LEV[l], PZ = 46, PX = o + CAN.cx(PZ); place(l, buildCanyon(o), V(0, 0, 0), 0); L.H = CAN.H; L.bounds = [o - 26, o + 26, -8, 200]; L.span = 90; L.spawn = V(o, 0, -11); JEB.zIn = -21.5; JEB.farZ = PZ + 46; JEB.floorAt = CAN.H; const fy = CAN.H(PX, PZ);
+  JEB.plate = place(l, inst('plate', 0.06, { mats: true }), V(PX, fy + 0.02, PZ), 0); JEB.plate.scale.multiplyScalar(4.2); JEB.plate.traverse(x => { if (x.isMesh) { const m0 = [].concat(x.material)[0]; x.material = new THREE.MeshBasicMaterial({ map: m0.map, color: 0xb0b0b0 }); } });
+  JEB.onP = place(l, inst('steak', 0.05, { mats: true }), V(PX, fy + 0.16, PZ), 0.4); JEB.onP.scale.multiplyScalar(3.6); JEB.onP.visible = false; JEB.onP.traverse(x => { if (x.isMesh) { const m0 = [].concat(x.material)[0]; x.material = new THREE.MeshBasicMaterial({ map: m0.map, color: 0x9a9a9a }); } });
+  // things stand along the edge up there. they are only ever outlines
+  JEB.rim = [[22, -1], [64, 1], [88, -1], [120, 1]].map(([z, s]) => { const R = mkRig('stilt', 11, { black: true, anim: false }), i = Math.round((z - CAN.zA) / CAN.dz), j = s < 0 ? 2 : CAN.W - 3; place(l, R.g, V(o + CAN.X[i][j], CAN.Y[i][j] - 0.4, z), -s * Math.PI / 2); return { g: R.g, s, z, seen: 0 }; });
+  { const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: textTex('EXIT', '#ff3a2a'), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); place(l, tag, V(o, 2.5, -19.5), 0); }
+  JEB.rig = mkRig('jebodie', 5.2, { em: 0.5 }); JEB.mon = JEB.rig.g;
   JEB.mon.visible = false; scene.add(JEB.mon); JEB.state = 'away'; JEB.timer = 25;
-  // its mouth in the field: the same rock, half sunk, open end towards where you wake up
-  const mouth = inst('cave', 7.6, { mats: true }); mouth.position.set(0, getH(0, -78) - 1.6, -78); mouth.rotation.y = Math.PI; scene.add(mouth); JEB.door = V(0, 0, -78 + 13); mouth.traverse(x => { if (x.isMesh) x.material.color && x.material.color.multiplyScalar(0.55); });
+  JEB.door = V(Math.sin(-126 * 0.09) * 1.2, 0, -126); // the bottom of the cleft in the field
   // raw steaks lie in the grass
   for (let i = 0; i < 4; i++) { const g = inst('steak', 0.05, { mats: true }); g.scale.multiplyScalar(2.2); scene.add(g); JEB.steaks.push(g); dropSteak(g); }
 });
 function dropSteak(g) { const a = Math.random() * 6.28, d = rr(14, 55), x = Math.cos(a) * d, z = 4 + Math.sin(a) * d; g.position.set(x, getH(x, z) + 0.03, z); g.rotation.y = rr(0, 6.28); g.visible = true; }
-function stepJebField(dt) { if (!JEB.door) return; headWorld(_a);
+function stepJebField(dt) { stepFDoor(dt); if (!JEB.door) return; headWorld(_a);
   for (const g of JEB.steaks) if (g.visible && Math.hypot(_a.x - g.position.x, _a.z - g.position.z) < 1.0) { g.visible = false; JEB.meat++; playSnd('glass', { vol: 0.25, rate: 0.5 }); playSnd('creak', { vol: 0.3, rate: 0.7 }); setTimeout(() => dropSteak(g), 90000); }
-  if (Math.hypot(_a.x - JEB.door.x, _a.z - JEB.door.z) < 2.2) setCave(JEBL); }
+  if (Math.hypot(_a.x - JEB.door.x, _a.z - JEB.door.z) < 4) setCave(JEBL); }
 function kickOut(why) { // the game throws you out, like a server would
   for (const A of JEB.posers || []) scene.remove(A.g); JEB.posers = []; JEB.kicked = false; JEB.state = 'away'; JEB.timer = 40; if (JEB.mon) JEB.mon.visible = false; CAVE.red = 0;
   const k = $('#kick'); k.textContent = 'Disconnected.\nYou were removed from the server.\n\n' + why; k.style.whiteSpace = 'pre-line'; k.style.display = 'grid'; try { const se = renderer.xr.getSession(); if (se) se.end(); } catch (e) { }
@@ -839,18 +879,18 @@ function kickOut(why) { // the game throws you out, like a server would
 function stepJeb(dt) { // feed it, or else
   CAVE.nextNoise -= dt; if (CAVE.nextNoise <= 0 && ac) { CAVE.nextNoise = rr(8, 12); caveNoise(); }
   headWorld(_a); const P = JEB.plate.position, m = JEB.mon;
-  if (_a.z < JEB.zIn + 1.6) { setCave(0); rig.position.set(JEB.door.x, getH(JEB.door.x, JEB.door.z + 4), JEB.door.z + 4); return; } // walked back out
-  if (JEB.meat > 0 && !JEB.onPlate && Math.hypot(_a.x - P.x, _a.z - P.z) < 1.6) { JEB.meat--; JEB.onPlate = 1; JEB.onP.visible = true; playSnd('thud', { vol: 0.4, rate: 1.6 }); }
-  JEB.timer -= dt; const far = V(P.x + rr(-0.5, 0.5) * 0, 0, JEB.zFar - 2.5);
+  if (_a.z < JEB.zIn + 1.6) { setCave(0); { const z = JEB.door.z + 9, x = Math.sin(z * 0.09) * 1.2; rig.position.set(x, getH(x, z), z); yaw = Math.PI; } return; } // walked back out
+  if (JEB.meat > 0 && !JEB.onPlate && Math.hypot(_a.x - P.x, _a.z - P.z) < 2) { JEB.meat--; JEB.onPlate = 1; JEB.onP.visible = true; playSnd('thud', { vol: 0.4, rate: 1.6 }); }
+  JEB.timer -= dt; const far = V(CAVE_X(JEBL) + CAN.cx(JEB.farZ), 0, JEB.farZ); for (const q of JEB.rim) { const v = viewDot(q.g.position); if (v > 0.8) q.seen += dt; else if (q.seen > 1 && v < 0.2) { q.seen = 0; const z = clamp(_a.z + rr(14, 46), 10, 200), i = Math.round((z - CAN.zA) / CAN.dz), j = q.s < 0 ? 2 : CAN.W - 3; q.g.position.set(CAVE_X(JEBL) + CAN.X[i][j], CAN.Y[i][j] - 0.4, z); } } /* looked at and then not: it has walked along with you */
   if (JEB.state === 'away' && JEB.timer <= 0) { JEB.state = 'come'; m.position.copy(far); m.visible = true; playSnd('growl', { vol: 1.2, rate: 0.45, pos: far, ref: 4 }); playSnd('drag', { vol: 1, rate: 0.6, pos: far }); }
   if (m.visible) { const dx = _a.x - m.position.x, dz = _a.z - m.position.z; m.rotation.y = JEB.state === 'leave' ? 0 : Math.atan2(dx, dz); JEB.rig.mode = JEB.state === 'at' && JEB.onPlate ? 'eat' : JEB.state === 'end' || JEB.state === 'rush' ? 'rage' : ''; if (STEP.tick) m.position.y = JEB.floorAt(m.position.x, m.position.z); }
-  if (JEB.state === 'come') { const tz = P.z + 1.4, d = tz - m.position.z; m.position.z += Math.sign(d) * Math.min(Math.abs(d), dt * 0.9); m.position.x += (P.x - m.position.x) * dt; if (Math.random() < dt * 0.5) playSnd('step', { vol: 0.9, rate: 0.5, pos: m.position }); if (Math.abs(d) < 0.05) { JEB.state = 'at'; JEB.t = 0; } }
+  if (JEB.state === 'come') { const tz = P.z + 2.6, d = tz - m.position.z; m.position.z += Math.sign(d) * Math.min(Math.abs(d), dt * 1.7); m.position.x = CAVE_X(JEBL) + CAN.cx(m.position.z); if (Math.random() < dt * 0.5) playSnd('step', { vol: 0.9, rate: 0.5, pos: m.position }); if (Math.abs(d) < 0.05) { JEB.state = 'at'; JEB.t = 0; } }
   else if (JEB.state === 'at') { JEB.t += dt; if (JEB.onPlate) { if (Math.random() < dt * 3) playSnd('pig', { vol: 0.5, rate: rr(0.35, 0.5), pos: m.position, off: rr(0, 1), dur: 0.35 }); if (JEB.t > 5) { JEB.onPlate = 0; JEB.onP.visible = false; JEB.state = 'leave'; } }
     else if (JEB.t > 1.2) { JEB.state = 'end'; JEB.t = 0; CAVE.red = 1; playSnd('growl', { vol: 1.6, rate: 0.5, boost: true }); playSnd('scream', { vol: 0.8, rev: true, rate: 0.4, delay: 0.5 }); // you didn't feed it: the world ends
       for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + rr(-0.2, 0.2), r = rr(3.2, 5.5), q = V(_a.x + Math.cos(a) * r, 0, _a.z + Math.sin(a) * r); if (!inCaveWall(q.x, q.z)) JEB.posers = (JEB.posers || []).concat([copyBody(q)]); } } }
   else if (JEB.state === 'end') { JEB.t += dt; for (const A of JEB.posers || []) { const dx = _a.x - A.p.x, dz = _a.z - A.p.z; poseCopy(A, JEB.floorAt(A.p.x, A.p.z), Math.atan2(-dx, -dz), true, false); } if (Math.random() < dt * 2) playSnd('static', { vol: 0.3, rate: rr(0.3, 0.6) });
     if (JEB.t > 4.5 && !JEB.kicked) { JEB.kicked = true; jumpscare('catch'); setTimeout(() => kickOut('you did not feed it.'), 1500); } }
-  else if (JEB.state === 'leave') { m.position.z += dt * 0.9; if (m.position.z > JEB.zFar - 2.5) { m.visible = false; JEB.state = 'away'; JEB.timer = rr(45, 75); } }
+  else if (JEB.state === 'leave') { m.position.z += dt * 1.7; m.position.x = CAVE_X(JEBL) + CAN.cx(m.position.z); if (m.position.z > JEB.farZ) { m.visible = false; JEB.state = 'away'; JEB.timer = rr(45, 75); } }
   else if (JEB.state === 'rush') { const dx = _a.x - m.position.x, dz = _a.z - m.position.z, dd = Math.hypot(dx, dz) || 1; m.position.x += dx / dd * dt * 7; m.position.z += dz / dd * dt * 7; if (dd < 1.0) { m.visible = false; JEB.state = 'away'; JEB.timer = 40; jumpscare('catch'); setTimeout(() => { if (CAVE.layer === JEBL) setCave(0); }, 1600); } } }
 function placeKey(k) { const p = k.l === 3 ? V(CAVE_X(3) + rr(-40, 40), 0, rr(-40, 40)) : openNear(k.l, CAVE_X(k.l), 0, 12, LEV[k.l].span * 0.95); if (!p) return; k.g.position.set(p.x, 1.0, p.z); k.g.visible = true; }
 function stepKeys(dt, lay) { if (!started) return; headWorld(_a);
@@ -878,7 +918,7 @@ function setCave(l) { // l = 0: the field; 1..5: the places beneath
   bump.last = null;
   { let first = true; for (const c of CREEPS) if (c.l === l && l > 0) { c.g.visible = false; c.cool = first ? 1.2 : rr(4, 12); if (first && l === 1) c.ahead = true; first = false; } }
   if (!started || l === CAVE.layer) return; for (const e of PSY.events) e.dur = Math.min(e.dur || 0, e.t + 0.05);
-  clearCEV(); CEV.t = rr(40, 70); CAVE.layer = l; CAVE.on = l > 0; CAVE.t = 0; if (GIG.m) GIG.m.visible = false; for (const e of EXITS) e.armed = false; resetSeek(); resetHush(); killMon(); killMimic(); MIM.cool = Math.max(MIM.cool, rr(25, 45)); stopKids(); if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 0; CAVE.state = 'wait'; CAVE.timer = rr(14, 22); CAVE.nextNoise = rr(5, 8); CAVE.seen = 0; FX.grey = 0;
+  clearCEV(); CEV.t = rr(40, 70); CAVE.layer = l; CAVE.on = l > 0; CAVE.t = 0; if (GIG.m) GIG.m.visible = false; for (const e of EXITS) e.armed = false; resetSeek(); resetHush(); resetHM(); killMon(); killMimic(); MIM.cool = Math.max(MIM.cool, rr(25, 45)); stopKids(); if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 0; CAVE.state = 'wait'; CAVE.timer = rr(14, 22); CAVE.nextNoise = rr(5, 8); CAVE.seen = 0; FX.grey = 0;
   if (CAVE.on) rig.position.copy(LEV[l].spawn); else { const a = Math.random() * 6.28, x = Math.cos(a) * 5, z = 4 + Math.sin(a) * 5; rig.position.set(x, getH(x, z), z); }
   pv.set(0, 0, 0); vy = 0; grounded = true; flash(0x000000, 1, 0.5); if (CAVE.on && LEV[l].kids) setTimeout(() => { if (CAVE.layer === l) startKids(LEV[l].kids); }, 600); playSnd('thud', { vol: 0.8, rate: 0.5 });
   for (const k of KEYS) if (k.l === l) { k.g.visible = false; k.cool = Math.min(Math.max(k.cool, 0), 3) || 0.3; }
@@ -904,7 +944,7 @@ function caveStep(dt, t) {
   if (LV.hang) LV.hang.rotation.y = Math.sin(CAVE.t * 0.15) * 0.5;
   for (const pr of LV.props) if (pr.userData.bob !== undefined && STEP.tick) pr.position.y += Math.sin(CAVE.t * 0.7 + pr.userData.bob) * 0.004;
   if (STEP.tick && (LV.room || LV.props.length)) { const ei = (1 - CAVE.redA) * (1 - HUSH.a * 0.9); if (Math.abs((LV.lastEI ?? 1) - ei) > 0.02) { LV.lastEI = ei; const f = x => { if (x.isMesh) for (const q of [].concat(x.material)) if (q.emissive) q.emissiveIntensity = ei; }; if (LV.room) LV.room.traverse(f); for (const pr of LV.props) pr.traverse(f); } }
-  stepCEV(dt); stepGiggle(dt, px, pz); if (LV.seek) stepSeek(dt, px, pz); if (LV.hush) stepHush(dt);
+  stepCEV(dt); stepGiggle(dt, px, pz); if (LV.seek) stepSeek(dt, px, pz); if (LV.hush) stepHush(dt); if (CAVE.layer === 1) stepHM(dt, px, pz);
   if (!LV.mon) return;
   if (CAVE.state === 'wait') { CAVE.timer -= dt; if (CAVE.timer <= 0 && MDL.man) { const p = openNear(CAVE.layer, px, pz, 12, 26); if (p) { m = CAVE.mon = mkPerson(); m.position.copy(p); scene.add(m); CAVE.state = 'person'; CAVE.seen = 0; } else CAVE.timer = 2; } return; }
   if (!m) return; const dx = px - m.position.x, dz = pz - m.position.z, dist = Math.hypot(dx, dz) || 1; if (STEP.tick) m.rotation.y = Math.atan2(dx, dz);
@@ -915,6 +955,29 @@ function caveStep(dt, t) {
   else if (CAVE.state === 'dark') { CAVE.timer -= dt; if (CAVE.timer <= 0) walk(3.3); if (dist < 1.1) { jumpscare('catch'); setCave(0); flash(0x000000, 1, 1.0); PSY.v = Math.min(1, PSY.v + 0.3); } }
 }
 
+// ---------- Birth of Hangman: the game itself. walk into letters to guess. every wrong one, he hangs nearer ----------
+const HM = { state: 'idle', t: 3, word: '', got: null, wrong: 0, L: [], m: null, cr: 0 };
+const HMT = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.275), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false })); HMT.position.set(0, 0.52, -1.5); HMT.renderOrder = 1002; HMT.visible = false; camera.add(HMT);
+const HMW = ['SORRY', 'NECK', 'STAY', 'MOTHER', 'FAULT', 'SWING', 'BREATHE', 'ALONE'];
+function resetHM() { for (const q of HM.L) scene.remove(q.g); HM.L = []; if (HM.m) { scene.remove(HM.m); HM.m = null; } HMT.visible = false; HM.state = 'idle'; HM.t = 3; HM.wrong = 0; if (LEV[1].hang) LEV[1].hang.visible = true; }
+function hmDraw() { const o = HMT.material.map; HMT.material.map = textTex([...HM.word].map(c => HM.got.has(c) ? c : '_').join('  '), HM.wrong > 2 ? '#ff2010' : '#e8e2d2'); HMT.material.needsUpdate = true; if (o) o.dispose(); HMT.visible = true; }
+function hmHang(px, pz, d) { /* always behind you */ if (!HM.m) { const g = new THREE.Group(), R = mkRig('man', 2.1, { em: 0.5 }); R.big = true; R.g.position.y = 0.55; g.add(R.g); const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 40, 5), new THREE.MeshBasicMaterial({ map: IMG.floorDirt, color: 0x3a3024 })); rope.position.set(0, 22.3, -0.06); g.add(rope); g.userData.rig = R; scene.add(g); HM.m = g; if (LEV[1].hang) LEV[1].hang.visible = false; }
+  camera.getWorldDirection(_d); const n = Math.hypot(_d.x, _d.z) || 1; HM.m.position.set(px - _d.x / n * d, 0, pz - _d.z / n * d); }
+function stepHM(dt, px, pz) {
+  if (HM.state === 'idle') { if (CAVE.txtT > 0) return; HM.t -= dt; if (HM.t > 0) return; const me = String(myName).toUpperCase(); HM.word = /^[A-Z]{3,7}$/.test(me) && Math.random() < 0.3 ? me : pick(HMW); HM.got = new Set(); HM.wrong = 0; HM.state = 'play';
+    const need = [...new Set(HM.word)], bad = [...'ABCDEFGHIKLMNOPRSTUVWY'].filter(c => !need.includes(c)).sort(() => Math.random() - 0.5).slice(0, 6), all = need.concat(bad).sort(() => Math.random() - 0.5), a0 = Math.random() * 6.28;
+    all.forEach((c, i) => { const a = a0 + i / all.length * 6.283, d = rr(6, 11), g = new THREE.Group(); g.add(inst('balloon', 0.75, { node: 'Balloon_' + c, mats: true, tint: 0xb8a888 })); g.position.set(px + Math.cos(a) * d, 0.95, pz + Math.sin(a) * d); scene.add(g); HM.L.push({ c, g }); }); hmDraw(); seekSay('GUESS'); playSnd('creak', { vol: 0.7, rate: 0.5 }); return; }
+  if (HM.state === 'won') { HM.t -= dt; if (HM.t <= 0) setCave(0); return; }
+  if (HM.state !== 'play') return;
+  for (const q of HM.L) q.g.rotation.y = Math.atan2(px - q.g.position.x, pz - q.g.position.z) + Math.sin(CAVE.t * 0.6 + q.g.position.x) * 0.25;
+  const hit = HM.L.find(q => Math.hypot(px - q.g.position.x, pz - q.g.position.z) < 0.85);
+  if (hit) { scene.remove(hit.g); HM.L.splice(HM.L.indexOf(hit), 1);
+    if (HM.word.includes(hit.c)) { HM.got.add(hit.c); playSnd('bell', { vol: 0.6, rate: 0.5 }); hmDraw(); if ([...HM.word].every(c => HM.got.has(c))) { HM.state = 'won'; HM.t = 4; for (const q of HM.L) scene.remove(q.g); HM.L = []; if (HM.m) { scene.remove(HM.m); HM.m = null; } if (LEV[1].hang) LEV[1].hang.visible = false; playSnd('thud', { vol: 1.2, rate: 0.5 }); seekSay('HE IS DOWN'); return; } }
+    else { HM.wrong++; hmDraw(); seekSay('NO ' + hit.c, '#d33'); playSnd('creak', { vol: 1, rate: 0.45 }); FX.shake = 0.3; setTimeout(() => { FX.shake = 0; }, 300); if (HM.wrong >= 4) return hmCatch(); hmHang(px, pz, [16, 9, 5][HM.wrong - 1]); } }
+  const m = HM.m; if (!m) return; const dx = px - m.position.x, dz = pz - m.position.z, d = Math.hypot(dx, dz) || 1; m.rotation.y = Math.atan2(dx, dz); m.userData.rig.g.rotation.z = Math.sin(CAVE.t * 1.1) * 0.04;
+  if (viewDot(_F1.set(m.position.x, 1.6, m.position.z)) < 0.4) { const sp = (0.45 + HM.wrong * 0.25) * dt; m.position.x += dx / d * sp; m.position.z += dz / d * sp; if ((HM.cr -= dt) <= 0) { HM.cr = rr(1.6, 3); playSnd('creak', { pos: _F1.clone(), vol: 1.1, rate: rr(0.4, 0.6) }); } } /* looked at, he just swings */
+  if (d < 1.25) hmCatch(); }
+function hmCatch() { HM.state = 'get'; HMT.visible = false; jumpscare('catch'); setTimeout(() => { if (CAVE.layer === 1 && HM.state === 'get') setCave(0); }, 1700); }
 // ---------- Kids Party: the Seeker. It counts. When it stops counting, do not be where it can see you ----------
 const SEEK = { state: 'idle', t: 30, n: 0, tick: 0, m: null, look: 0, txt: null };
 function resetSeek() { if (SEEK.m) { scene.remove(SEEK.m); SEEK.m = null; } SEEK.state = 'idle'; SEEK.t = rr(22, 32); }
@@ -953,7 +1016,7 @@ function clearCEV() { for (const a of CEV.cop) scene.remove(a.g); CEV.cop = []; 
 function copyBody(p) { const real = [...avatars.values()].filter(a => a.tagStr); const src = real.length && Math.random() < 0.7 ? (r => ({ n: r.tagStr, c: r.col }))(pick(real)) : FRIENDS.length && Math.random() < 0.5 ? pick(FRIENDS) : { n: myName, c: myColor }; const A = makeAvatar(src.c || 0); setTag(A, src.n); A.p = p.clone(); A.lh.visible = A.rh.visible = false; return A; }
 function poseCopy(A, y, face, armsUp, black = true) { A.floorY = y; A.head.position.set(A.p.x, y + 1.55, A.p.z); A.head.quaternion.setFromAxisAngle(UPV, face); if (armsUp) { A.lh.visible = A.rh.visible = true; A.lh.position.set(A.p.x - 0.35, y + 2.05, A.p.z); A.rh.position.set(A.p.x + 0.35, y + 2.05, A.p.z); } setBlack(A, black); if (!black && A.model && !A.pale) { A.pale = true; A.model.traverse(o => { if (o.isMesh) { o.userData.m0 = o.material = new THREE.MeshBasicMaterial({ map: o.material.map || null, color: 0x9a9a9a, fog: false }); } }); A.jaw = 0.85; } if (!black) for (const f of A.face) f.material = BLACK; poseGorilla(A); placeTag(A); }
 function stepCEV(dt) { const l = CAVE.layer, LV = LEV[l]; headWorld(_a); const px = _a.x, pz = _a.z;
-  if (!CEV.kind) { if (LV.bed || LV.jeb || SEEK.m || HUSH.state !== 'idle' || (CAVE.mon && CAVE.state !== 'wait') || CAVE.txtT > 0) return; CEV.t -= dt; if (CEV.t > 0) return; CEV.t = rr(55, 100);
+  if (!CEV.kind) { if (LV.bed || LV.jeb || l === 1 || SEEK.m || HUSH.state !== 'idle' || (CAVE.mon && CAVE.state !== 'wait') || CAVE.txtT > 0) return; CEV.t -= dt; if (CEV.t > 0) return; CEV.t = rr(55, 100);
     CEV.kind = CEV.force || (Math.random() < 0.5 ? 'stare' : 'quiet'); CEV.force = ''; CEV.e = 0; CEV.sound = 0; CEV.moved = 0; CEV.last = rig.position.clone();
     if (CEV.kind === 'stare') { for (let i = 0; i < 5; i++) { const q = openNear(l, px, pz, 4, 9); if (q) CEV.cop.push(copyBody(q)); } playSnd('static', { vol: 0.25, rate: 0.4 }); }
     else { QUIETT.visible = true; playSnd('breath2', { vol: 0.7, rev: true, rate: 0.6 }); } return; }
@@ -1143,18 +1206,18 @@ function frame(tms) {
   // light, sky, fog: dawn, hallucinated tints, stretching, spinning
   dawnAmt += ((G.phase === 'dawn' ? 1 : 0) - dawnAmt) * Math.min(1, dt * 0.5);
   scene.fog.color.lerpColors(NIGHT_FOG, DAWN_FOG, dawnAmt).lerp(new THREE.Color(0x3a0606), FX.sky * 0.55); scene.background.copy(scene.fog.color);
-  scene.fog.near = lerp(14, 20, dawnAmt) * (1 - PSY.v * 0.3) * (1 - FX.dark * 0.8); scene.fog.far = lerp(108, 130, dawnAmt) * (1 - PSY.v * 0.2) * (1 - FX.dark * 0.7) * (1 - FX.sky * 0.4);
+  const edge = CAVE.on ? 0 : sstep(R - 80, R - 8, Math.hypot(rig.position.x, rig.position.z)); scene.fog.near = lerp(lerp(34, 40, dawnAmt), 1, edge) * (1 - PSY.v * 0.3) * (1 - FX.dark * 0.8); scene.fog.far = lerp(lerp(215, 240, dawnAmt), 20, edge) * (1 - PSY.v * 0.2) * (1 - FX.dark * 0.7) * (1 - FX.sky * 0.4);
   hemi.intensity = (1.4 + dawnAmt * 0.5) * (1 - FX.dark * 0.9); moonL.intensity = (0.45 + dawnAmt * 0.5) * (1 - FX.dark);
   dome.material.color.setRGB(1 + dawnAmt * 0.5, 1 + dawnAmt * 0.2, 1 - FX.sky * 0.8 + dawnAmt * 0.0); dome.position.copy(rig.position); FX.spin && (spinA += dt * 9); dome.rotation.y = Math.floor(spinA * 3) / 3;
   moon.material.color.setRGB(1, 1 - FX.sky * 0.85, 1 - FX.sky * 0.9); moon.scale.set(1 + FX.sky * 1.8, 1.7 + FX.sky * 1.8 + FX.stretch * 3, 1 + FX.sky * 1.8);
   CAVE.redA += (CAVE.red - CAVE.redA) * Math.min(1, dt * 1.5);
-  { const cf = CAVE.on ? 185 : 500; if (camera.far !== cf) { camera.far = cf; camera.updateProjectionMatrix(); } } // below ground, never draw the other places behind the walls
+  { const cf = !CAVE.on ? 500 : LEV[CAVE.layer].H ? 300 : 185; if (camera.far !== cf) { camera.far = cf; camera.updateProjectionMatrix(); } } // below ground, never draw the other places behind the walls
   if (CAVE.on) { const LV = LEV[CAVE.layer]; scene.fog.color.set(LV.fog).lerp(RED_FOG, CAVE.redA); scene.background.copy(scene.fog.color); scene.fog.near = LV.near; scene.fog.far = lerp(LV.far, 10, CAVE.redA); hemi.color.set(LV.hemi).lerp(RED_FOG2, CAVE.redA); hemi.groundColor.set(LV.gnd || 0x3a3a3a); hemi.intensity = (LV.hi + CAVE.redA * 0.7) * (1 - HUSH.a * 0.93); scene.fog.far *= 1 - HUSH.a * 0.6; scene.fog.near *= 1 - HUSH.a * 0.8; moonL.intensity = 0; }
   else { hemi.color.set(0xeef0e0); hemi.groundColor.set(0x56683a); }
   dome.visible = moon.visible = false; stepAnims();
   redM.material.opacity = presenting() ? Math.round(CAVE.redA * 3) / 3 * 0.75 : 0;
   // stretched textures: the world's skin slides and elongates
-  const st = (CAVE.on ? 0.35 : 0) + FX.stretch * 0.65; grassTex.center.set(0.5, 0.5); grassTex.rotation = 0.25 * Math.sin(tq * 0.13); grassTex.repeat.set(60 * (1 + st * 0.3) * (1 + 0.12 * Math.sin(tq * 0.4)), 60 * (1 - st * 0.75) * (1 + 0.15 * Math.sin(tq * 0.31))); grassTex.offset.x = tq * 0.004 + FX.stretch * 0.4 * Math.sin(tq * 2); barkTex.repeat.set(1 - st * 0.8, 1 + st * 5); brickTex.repeat.set(3 + st * 8, 2 - st * 1.8); woodTex.repeat.set(3 - st * 2.7, 3 + st * 12); stoneTex.repeat.set(1 + st * 3, 1 - st * 0.9);
+  const st = (CAVE.on ? 0.35 : 0) + FX.stretch * 0.65; grassTex.center.set(0.5, 0.5); grassTex.rotation = 0.25 * Math.sin(tq * 0.13); grassTex.repeat.set(106 * (1 + st * 0.3) * (1 + 0.12 * Math.sin(tq * 0.4)), 106 * (1 - st * 0.75) * (1 + 0.15 * Math.sin(tq * 0.31))); grassTex.offset.x = tq * 0.004 + FX.stretch * 0.4 * Math.sin(tq * 2); barkTex.repeat.set(1 - st * 0.8, 1 + st * 5); brickTex.repeat.set(3 + st * 8, 2 - st * 1.8); woodTex.repeat.set(3 - st * 2.7, 3 + st * 12); stoneTex.repeat.set(1 + st * 3, 1 - st * 0.9);
   buildTrees(Math.round(st * 40) / 40); chapel.scale.y = 1 + st * 0.9; chapel.position.y = -CP.y * st * 0.9; ground.material.color.setRGB(0.62, 0.7, 0.5);
   // torch
   const th = presenting() ? (torchHandIdx >= 0 ? hands[torchHandIdx] : null) : null; torch.visible = torchOn && (!presenting() || !!th);
@@ -1189,6 +1252,17 @@ const saveMeta = () => lsSet('bf_meta', JSON.stringify(META));
   const c = document.createElement('div'); c.id = 'ctr'; c.textContent = 'you are visitor #' + String(META.visits).padStart(6, '0') + (META.visits > 3 && Math.random() < 0.3 ? ' (you are the only visitor)' : ''); const w = $('#warn'); if (w) w.after(c);
   const h1 = document.querySelector('#menu h1'); if (h1 && META.visits > 2 && Math.random() < 0.25) h1.textContent = pick(['Bellfie1d', 'Bellfield.', 'Bel1field', 'Hellfield', 'Bellfield (2)']);
   META.last = now; saveMeta(); setInterval(() => { if (started) { META.play += 10; META.last = Date.now(); saveMeta(); } }, 10000); }
+// ---------- the front page has a camera on the field. he only moves when you are not looking at the page ----------
+{ const c = $('#camc'), x = c && c.getContext('2d'), ims = (ASSETS.cam || []).map(u => { const i = new Image(); i.src = u; return i; }); let k = META.visits > 1 ? 1 : 0, st = 0, gone = 0, idle = 0;
+  const N = 100, H = 75, sc = document.createElement('canvas'); sc.width = N; sc.height = H; const sx = sc.getContext('2d'), sd = sx.createImageData(N, H);
+  const next = () => { if (started || !ims.length || gone) return; idle = 0; st = 4; if (k >= ims.length - 1) gone = 60; else k++; };
+  const snow = a => { for (let i = 0; i < sd.data.length; i += 4) { sd.data[i] = sd.data[i + 1] = sd.data[i + 2] = Math.random() * 200; sd.data[i + 3] = a; } sx.putImageData(sd, 0, 0); x.drawImage(sc, 0, 0, 200, 150); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) next(); });
+  if (x) setInterval(() => { if (started || document.hidden) return; idle += 0.2; if (idle > 18) next(); const d = new Date(), z = n => String(n).padStart(2, '0');
+    if (gone) { gone--; x.fillStyle = '#000'; x.fillRect(0, 0, 200, 150); if (gone > 50) snow(200); $('#camb').textContent = gone > 50 ? '' : gone > 25 ? 'NO SIGNAL' : 'he is not on camera 2 any more'; if (!gone) k = 0; }
+    else { const im = ims[k]; if (im && im.complete && im.naturalWidth) x.drawImage(im, 0, 0, 200, 150); if (st > 0) { st--; snow(150); } else snow(22); $('#camb').textContent = 'LIVE'; }
+    $('#camt').textContent = 'CAM 2  FIELD  ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); }, 200);
+  window.__cam = { next, get k() { return k; }, get gone() { return gone; } }; }
 // ---------- the tab talks when you look away ----------
 const TAB_LINES = ['come back', 'it is still in the field', "don't leave me here", 'who is behind you', '(1) new message', 'are you still there?', 'YOU LEFT THE DOOR OPEN', 'it moved while you were gone'];
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (started) document.title = (Math.random() < 0.3 ? myName.toLowerCase() + ', ' : '') + pick(TAB_LINES); } else { setTimeout(() => { document.title = 'Bellfield'; }, 1400 + Math.random() * 2000); if (started && Math.random() < 0.35) { FIELDX.missed = true; } } });
@@ -1219,7 +1293,7 @@ addEventListener('mouseup', () => { dragging = false; });
   renderer.domElement.addEventListener('touchmove', e => { if (!started || presenting()) return; const t = e.touches[0]; yaw -= (t.clientX - lx) * 0.005; pitch = clamp(pitch - (t.clientY - ly) * 0.005, -1.5, 1.5); mv += Math.abs(t.clientX - lx) + Math.abs(t.clientY - ly); lx = t.clientX; ly = t.clientY; }, { passive: true });
   renderer.domElement.addEventListener('touchend', () => { if (started && !presenting() && mv < 12) actOn(); }); }
 window.__bfReady = true; if (note.textContent === 'Loading…') note.textContent = 'Desktop works anywhere.';
-window.__bf = { COLS, stepGT, GT, V, mkRig, scene, applyPlayers, getH, setTag, makeAvatar, RIGS, STEP, CEV, MIC, kickOut, FIELDX, GIG, META, EXITS, renderer, TREELINE, SEEK, HUSH, MIM, spawnMimic, killMimic, JEB, JEBL, KEYS, BED, BEDL, GRIDS, gridHit, CREEPS, faceFlash, JSG, PEEK, RISE, look: (y, p) => { yaw = y; pitch = p; }, G, PSY, FX, NET, rig, camera, avatars, hallu, hands, BELLS, decals, TREES, touchDecal, onRing, setCave, CAVE, LEV, MDL, COLS, setStarted: () => begin(), getH, lurker, inCaveWall };
+window.__bf = { FDOOR, HM, COLS, stepGT, GT, V, mkRig, scene, applyPlayers, getH, setTag, makeAvatar, RIGS, STEP, CEV, MIC, kickOut, FIELDX, GIG, META, EXITS, renderer, TREELINE, SEEK, HUSH, MIM, spawnMimic, killMimic, JEB, JEBL, CAN, KEYS, BED, BEDL, GRIDS, gridHit, CREEPS, faceFlash, JSG, PEEK, RISE, look: (y, p) => { yaw = y; pitch = p; }, G, PSY, FX, NET, rig, camera, avatars, hallu, hands, BELLS, decals, TREES, touchDecal, onRing, setCave, CAVE, LEV, MDL, COLS, setStarted: () => begin(), getH, lurker, inCaveWall };
 </script>
 </body>
 </html>
