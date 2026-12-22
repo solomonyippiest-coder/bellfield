@@ -93,7 +93,7 @@ const R = 450, SPAWN = V(0, 0, 4), CP = V(-62, 0, -84);
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 const cleft = (x, z) => { const D = 17 * sstep(-58, -112, z) * (1 - sstep(-138, -141, z)); if (D <= 0) return 0; const w = 3.1 + (vn(z * 0.15, 3) - 0.5) * 2.2; return D * (1 - sstep(w, w + 1.6 + D * 0.12, Math.abs(x - Math.sin(z * 0.09) * 1.2))); }; // the ground splits open north of where you wake up
-const COR = 245, PEAKS = [[-240, 50, 95, 110], [40, 345, 110, 105], [-20, -330, 80, 85], [-100, -180, 70, 80], [285, 20, 60, 80], [105, -225, 50, 55], [-110, 200, 42, 60], [100, 160, 36, 48]]; // x, z, height, foot
+const COR = 245, PEAKS = [[-240, 50, 90, 130], [40, 325, 98, 130], [-20, -330, 78, 104], [-100, -180, 70, 80], [285, 20, 60, 80], [105, -225, 50, 55], [-110, 200, 42, 60], [100, 160, 36, 48]]; // x, z, height, foot
 function peakH(x, z) { let h = 0; for (const [a, b, H, w] of PEAKS) { const d = Math.hypot(x - a, z - b); if (d < w) h = Math.max(h, H * sstep(0, 0.94, 1 - d / w) * (0.86 + 0.28 * vn(x * 0.06 + 3, z * 0.06))); } return h; }
 function getH(x, z) { // long soft hills, all alike. they die away at the edge, where the fog is
   const r = Math.hypot(x, z), f = (vn(x * 0.012 + 5, z * 0.012 + 9) - 0.42) * 15 + (vn(x * 0.031, z * 0.031) - 0.5) * 3;
