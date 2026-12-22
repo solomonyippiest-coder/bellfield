@@ -7,5 +7,5 @@ for s in (1,-1):
     X=lambda q:mx(q,s); t='L' if s>0 else 'R'
     e(X(S),(.052,.054,.05),'uarm'+t,'black',.04); c(X(S),X(E),.042,.034,'uarm'+t,'black',.03); c(X(E),X(L(E,W,.93)),.034,.032,'farm'+t,'black',.02); c(X(L(E,W,.85)),X(W),.019,.018,'farm'+t,'skin',.006); hand(m,W,(.03,-1,.12),(-.1,.15,1),s,'hand'+t,'skin','nail',1.8,.0115,.040,.16,1.1,k=.007)
     c(X(H),X(K),.062,.050,'thigh'+t,'black',.05); c(X(K),X((.095,.10,.0)),.050,.046,'shin'+t,'black',.03); c(X((.095,.045,-.05)),X((.105,.040,.15)),.038,.036,'foot'+t,'shoe',.03)
-face(m,(0,2.56,.03),2.05,1.0,'smile','hole',mw=.056,mh=.0115,er=.0165,ex=.033,nose=.75)
+face(m,(0,2.56,.03),2.05,1.08,'thin','sunk',mw=.064,mh=.0036,er=.0215,ex=.034,nose=.55,glint=0,gaunt=.8)
 m.disp=lambda p,M:-(fbm(p*v(14,6,14),3,3)-.5)*.022*M.w(p,'black'); m.mats=BASE; m.mesh(.0066,8000); m.bake(256); m.save('out/seeker.glb')

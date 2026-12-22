@@ -14,8 +14,8 @@ for s,q in ((1,((.25,1.55,.05),(.50,1.86,.34),(.33,1.62,1.00))),(-1,((-.24,1.49,
 HC,HR=np.array((.095,2.14,.19),F),rot(0,0,-14)
 def eyes(p,n,cv,col):
     q=(p-HC)@HR; o=np.zeros(len(p),bool)
-    for x,y,w,h in ((-.060,-.010,.036,.026),(.058,-.024,.032,.024)): # wide open now
-        a=(q[:,0]-x)/w; b=(q[:,1]-y)/h; o|=(a*a+b*b<1)&~(a*a+b*b<.13)
-    return np.where((o&(q[:,2]>0))[:,None],rgb(150,140,150),col)
+    for x,y,w,h in ((-.052,-.010,.0125,.0125),(.050,-.024,.0105,.0105)): # two pinholes
+        a=(q[:,0]-x)/w; b=(q[:,1]-y)/h; o|=(a*a+b*b<1)
+    return np.where((o&(q[:,2]>0))[:,None],rgb(205,198,190),col)
 m.paint=[eyes]; m.warps=[((.095,2.13,.26),.20,2.4)]
 m.mats=dict(black=solid(9,6,12)); m.mesh(.009,3600); m.bake(512,relief=0,ao=0); m.save('out/grab.glb')

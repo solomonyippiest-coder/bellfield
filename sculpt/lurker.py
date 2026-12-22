@@ -7,5 +7,5 @@ for s in (1,-1):
     X=lambda q:mx(q,s); t='L' if s>0 else 'R'
     e(X(S),(.052,.054,.05),'uarm'+t,'skin',.04); c(X(S),X(E),.038,.029,'uarm'+t,'skin',.03); c(X(E),X(W),.030,.019,'farm'+t,'skin',.02); hand(m,W,(0,-1,.05),(-.2,.0,1),s,'hand'+t,'skin','nail',1.9,.0095,.030,.12,.9,k=.006)
     c(X(H),X(K),.070,.044,'thigh'+t,'skin',.05); c(X(K),X(A),.044,.027,'shin'+t,'skin',.03); c(X((.085,.040,-.05)),X((.095,.028,.13)),.032,.026,'foot'+t,'skin',.03)
-face(m,(0,2.385,.03),1.38,1.16,'line','stare',mw=.040,er=.0215,ex=.036,pup=.0034)
+face(m,(0,2.385,.03),1.45,1.30,'gape','sunk',mw=.026,mh=.011,er=.0185,ex=.035,gaunt=1.25,glint=.0026,sag=.003,nose=.7)
 m.disp=lambda p,M:-(fbm(p*9,2,3)-.5)*.010; m.mats=BASE; m.mesh(.0062,8000); m.bake(256); m.save('out/lurker.glb')
