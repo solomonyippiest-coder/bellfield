@@ -87,15 +87,17 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const r3 = n => Math.round(n * 1000) / 1000, pick = a => a[Math.random() * a.length | 0], rr = (a, b) => a + Math.random() * (b - a);
 let seed = 90210; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; // world generation: identical on every machine
-const R = 250, SPAWN = V(0, 0, 4), CP = V(-62, 0, -84);
+const R = 450, SPAWN = V(0, 0, 4), CP = V(-62, 0, -84);
 
 // ---------- terrain: rolling hills, a ravine, the chapel hill, a rim you cannot see over ----------
 const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
 const cleft = (x, z) => { const D = 17 * sstep(-58, -112, z) * (1 - sstep(-138, -141, z)); if (D <= 0) return 0; const w = 3.1 + (vn(z * 0.15, 3) - 0.5) * 2.2; return D * (1 - sstep(w, w + 1.6 + D * 0.12, Math.abs(x - Math.sin(z * 0.09) * 1.2))); }; // the ground splits open north of where you wake up
+const COR = 245, PEAKS = [[-240, 50, 95, 110], [40, 345, 110, 105], [-20, -330, 80, 85], [-100, -180, 70, 80], [285, 20, 60, 80], [105, -225, 50, 55], [-110, 200, 42, 60], [100, 160, 36, 48]]; // x, z, height, foot
+function peakH(x, z) { let h = 0; for (const [a, b, H, w] of PEAKS) { const d = Math.hypot(x - a, z - b); if (d < w) h = Math.max(h, H * sstep(0, 0.94, 1 - d / w) * (0.86 + 0.28 * vn(x * 0.06 + 3, z * 0.06))); } return h; }
 function getH(x, z) { // long soft hills, all alike. they die away at the edge, where the fog is
   const r = Math.hypot(x, z), f = (vn(x * 0.012 + 5, z * 0.012 + 9) - 0.42) * 15 + (vn(x * 0.031, z * 0.031) - 0.5) * 3;
-  return f * sstep(14, 85, Math.hypot(x, z - 4)) * (1 - sstep(195, 242, r)) - (Math.abs(x) < 14 ? cleft(x, z) : 0);
+  return (f * sstep(14, 85, Math.hypot(x, z - 4)) * sstep(78, 118, Math.hypot(Math.abs(x) - COR, Math.abs(z) - COR)) + peakH(x, z)) * (1 - sstep(R - 55, R - 8, r)) - (Math.abs(x) < 14 ? cleft(x, z) : 0);
 }
 CP.y = getH(CP.x, CP.z);
 
@@ -134,7 +136,7 @@ const IMG = {}; for (const k in ASSETS.img) { const t = new THREE.Texture(); t.m
 const CRT = {}; for (const k of ['creature', 'face', 'face_js', 'tall', 'spiky', 'js6', 'js7']) { const t = new THREE.Texture(); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = ASSETS.cr[k]; CRT[k] = t; }
 const CREEPS = [];
 function mkCreature(h = 3, kind = 'cone', o = {}) { // cone: the stilt thing. tall: the starved one. seek: the party one
-  const R = kind === 'tall' ? mkRig('lurker', h, { tint: 0x8a8a92, em: 0.10, ...o }) : kind === 'seek' ? mkRig('seeker', h, { mode: 'cover', em: 0.3, ...o }) : mkRig('stilt', h, { em: 0.36, ...o }); R.g.userData.cr = R.m || new THREE.Group(); return R.g; }
+  const R = kind === 'shade' ? mkRig('shade', h) : kind === 'tall' ? mkRig('lurker', h, { tint: 0x8a8a92, em: 0.10, ...o }) : kind === 'seek' ? mkRig('seeker', h, { mode: 'cover', em: 0.3, ...o }) : mkRig('stilt', h, { em: 0.36, ...o }); R.g.userData.cr = R.m || new THREE.Group(); return R.g; }
 const JSG = new THREE.Group(); { const bk = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0x0b0b0d, depthTest: false, depthWrite: false, fog: false })); bk.renderOrder = 1000; bk.position.z = -0.47;
   const f = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.2), new THREE.MeshBasicMaterial({ map: CRT.face_js, depthTest: false, depthWrite: false, fog: false })); f.renderOrder = 1001; f.position.z = -0.46; JSG.add(bk, f); JSG.userData.f = f; }
 JSG.visible = false; camera.add(JSG); let jsfT = 0, jsfD = 1;
@@ -143,24 +145,29 @@ const JSFACES = [['face_js', 0.55], ['js6', 0.87], ['js7', 0.85]];
 const RISE = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.52), new THREE.MeshBasicMaterial({ map: CRT.spiky, transparent: true, depthTest: false, depthWrite: false, fog: false })); RISE.renderOrder = 999; RISE.visible = false; camera.add(RISE);
 function faceFlash(sec, k) { const e = k ? JSFACES.find(x => x[0] === k) : pick(JSFACES); const f = JSG.userData.f; f.material.map = CRT[e[0]]; f.material.needsUpdate = true; JSG.userData.ax = e[1] / 0.55; jsfT = jsfD = sec; }
 function stepCreeps(dt) {
-  stepKeys(dt, CAVE.on ? CAVE.layer : 0);
+  stepKeys(dt, CAVE.on ? CAVE.layer : 0); stepHear(dt);
   if (jsfT > 0) { jsfT -= dt; const u = 1 - jsfT / jsfD; JSG.visible = jsfT > 0 && !(u > 0.6 && Math.random() < 0.35); const f = JSG.userData.f; { const k = 1 + u * 0.35 + Math.random() * 0.06; f.scale.set(k * (JSG.userData.ax || 1), k, 1); } f.position.x = (Math.random() - 0.5) * 0.03; f.position.y = (Math.random() - 0.5) * 0.03; } else JSG.visible = false;
   const lay = CAVE.on ? CAVE.layer : 0; headWorld(_a); const px = _a.x, pz = _a.z;
   const hunt = STALK.state || CAVE.on && (CAVE.mon && CAVE.state !== 'wait' || SEEK.m || HUSH.state === 'dark');
   for (const c of CREEPS) { const g = c.g; if (c.l !== lay) continue; if (hunt) { if (g.visible) { g.visible = false; c.cool = rr(8, 16); } continue; }
     if (c.l === 0 && !c.init) { c.init = true; c.cool = rr(120, 240); }
     if (!g.visible) { c.cool -= dt; if (c.cool > 0) continue; let p = null;
+      if (c.kind === 'shade') { p = cornerPoint(c.l, px, pz, c.min, c.max); if (!p) { c.cool = 3; continue; } g.position.copy(p); g.visible = true; c.stare = 0; c.up = 0; continue; }
       if (c.l === 0 || (c.l === 1 && c.ahead)) { camera.getWorldDirection(_d); const a = c.ahead ? Math.atan2(_d.z, _d.x) + rr(-0.25, 0.25) : Math.random() * 6.28, d = c.ahead ? rr(40, 50) : rr(32, 58), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; p = V(x, c.l ? 0 : getH(x, z), z); c.ahead = false; } else p = losPoint(c.l, px, pz, c.min || 14, c.max || 40) || losPoint(c.l, px, pz, (c.near || 7) + 1.5, c.max || 40) || (c.l === 4 ? openNear(4, px, pz, 4.5, 9) : null);
       if (!p || crowded(c.l, p, g)) { c.cool = 2; continue; } g.position.copy(p); g.visible = true; c.stare = 0; continue; }
     const dx = px - g.position.x, dz = pz - g.position.z, dist = Math.hypot(dx, dz); if (STEP.tick) g.rotation.y = Math.atan2(dx, dz);
+    if (c.kind === 'shade') { const v = viewDot(_b.copy(g.position).setY(g.position.y + 2)); c.up += dt; if (v > 0.9) c.stare += dt; if (dist < c.near || dist > c.max + 12 || (c.stare > 0.7 && v < 0.35) || c.up > 90) { g.visible = false; c.cool = rr(35, 80); } continue; } // it never moves and makes no sound. look away and it is gone
     if (Math.random() < dt * 0.6) g.userData.cr.position.x = (Math.random() - 0.5) * 0.1; // a twitch
     if (viewDot(_b.copy(g.position).setY(g.position.y + 2)) > 0.96) c.stare += dt;
     if (dist < (c.near || 7) || c.stare > 1.8 || (STEP.tick && crowded(c.l, g.position, g))) { g.visible = false; c.cool = c.l === 0 ? rr(150, 300) : rr(14, 32); if (ac) playSnd('static', { vol: 0.18, rate: rr(0.5, 0.9), pos: g.position }); } } }
 const _F1 = V();
 function crowded(l, pos, self) { if (viewDot(_F1.copy(pos).setY(pos.y + 1.5)) < 0.45) return false; const others = []; const W = LEV[l] && LEV[l].watchers; if (W) for (const w of W) others.push(w.position); for (const c of CREEPS) if (c.l === l && c.g.visible && c.g !== self) others.push(c.g.position); if (CAVE.on && CAVE.mon && CAVE.layer === l) others.push(CAVE.mon.position); if (SEEK.m) others.push(SEEK.m.position);
   for (const o of others) { if (Math.hypot(o.x - pos.x, o.z - pos.z) < 25 && viewDot(_F1.copy(o).setY(o.y + 1.5)) > 0.45) return true; } return false; } // one figure in view at a time
+function cornerPoint(l, px, pz, a, b) { // a spot where two walls meet, in plain sight, but not where you are looking now
+  for (let i = 0; i < 240; i++) { const q = openNear(l, px, pz, a, b); if (!q) continue; let sx = 0, sz = 0; for (const k of [0.8, 1.1, 1.5]) { if (!sx) sx = inCaveWall(q.x + k, q.z) ? k : inCaveWall(q.x - k, q.z) ? -k : 0; if (!sz) sz = inCaveWall(q.x, q.z + k) ? k : inCaveWall(q.x, q.z - k) ? -k : 0; } if (i < 150 ? !sx || !sz : !sx && !sz) continue; /* no corner to be had: flat against a wall will do */
+    const x = q.x + (sx ? Math.sign(sx) * (Math.abs(sx) - 0.72) : 0), z = q.z + (sz ? Math.sign(sz) * (Math.abs(sz) - 0.72) : 0), dx = x - px, dz = z - pz, d = Math.hypot(dx, dz); if (inCaveWall(x, z) || viewDot(_F1.set(x, 1.6, z)) > 0.5) continue; let ok = true; for (const e of EXITS) { if (e.l !== l) continue; const E = e.p || e.g.position, t = clamp(((E.x - px) * dx + (E.z - pz) * dz) / (d * d), 0, 1); if (Math.hypot(px + dx * t - E.x, pz + dz * t - E.z) < 0.85) ok = false; } /* not behind the way out */ for (let t = 0.5; t < d - 0.4; t += 0.3) if (inCaveWall(px + dx / d * t, pz + dz / d * t)) { ok = false; break; } if (ok) return V(x, 0, z); } return null; }
 function losPoint(l, px, pz, a, b) { for (let i = 0; i < 60; i++) { const q = openNear(l, px, pz, a, b); if (!q) continue; const dx = q.x - px, dz = q.z - pz, d = Math.hypot(dx, dz); let ok = true; for (let s = 0.5; s < d - 0.5; s += 0.4) if (inCaveWall(px + dx / d * s, pz + dz / d * s)) { ok = false; break; } const W = LEV[l] && LEV[l].watchers; if (ok && W && W.some(w => Math.hypot(w.position.x - q.x, w.position.z - q.z) < 4)) ok = false; if (ok && CREEPS.some(c => c.l === l && c.g.visible && Math.hypot(c.g.position.x - q.x, c.g.position.z - q.z) < 5)) ok = false; if (ok) return q; } return null; }
-function addCreep(l, h, p, o = {}) { const g = mkCreature(o.kind === 'tall' ? h * 1.15 : h, o.kind === 'tall' && l === 2 ? 'seek' : o.kind, { nofog: !!o.nofog }); if (l > 0) for (const x of g.userData.rig.meshes) { x.material.color.lerp(new THREE.Color(LEV[l].hemi), 0.35); if (o.lift) x.material.emissive.multiplyScalar(o.lift); } g.position.copy(p); scene.add(g); if (l > 0) LEV[l].props.push(g); CREEPS.push(Object.assign({ g, l, cool: 0, stare: 0 }, o)); return g; }
+function addCreep(l, h, p, o = {}) { const g = mkCreature(o.kind === 'tall' ? h * 1.15 : h, o.kind === 'tall' && l === 2 ? 'seek' : o.kind, { nofog: !!o.nofog }); if (o.kind === 'shade') g.visible = false; else if (l > 0) for (const x of g.userData.rig.meshes) { x.material.color.lerp(new THREE.Color(LEV[l].hemi), 0.35); if (o.lift) x.material.emissive.multiplyScalar(o.lift); } g.position.copy(p); scene.add(g); if (l > 0) LEV[l].props.push(g); CREEPS.push(Object.assign({ g, l, cool: 0, stare: 0 }, o)); return g; }
 const decalEye = IMG.eye1, decalFace = IMG.crea1, decalHand = IMG.crea3, DECALS_ALL = ['eye1', 'eye2', 'eye3', 'eye4', 'eye5', 'eye6', 'crea1', 'crea2', 'crea3'].map(k => IMG[k]);
 
 window.__stage = 'terrain';
@@ -170,23 +177,28 @@ const grassTex = loadPix(ASSETS.grass, 64, true), woodTex = loadPix(ASSETS.wood,
 for (const t of [grassTex, woodTex, brickTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
 grassTex.repeat.set(150, 150); brickTex.repeat.set(3, 2); woodTex.repeat.set(3, 3);
 const BASE_REP = new Map([[grassTex, [150, 150]], [barkTex, [1, 1]], [stoneTex, [1, 1]], [brickTex, [3, 2]], [woodTex, [3, 3]]]);
-let terrainGeo2; const terrainGeo = new THREE.PlaneGeometry(600, 600, 120, 120); terrainGeo.rotateX(-Math.PI / 2);
+const FT = { value: 0 }, TILES = []; const terrainGeo = new THREE.PlaneGeometry(1000, 1000, 200, 200); terrainGeo.rotateX(-Math.PI / 2);
 { const p = terrainGeo.attributes.position, n = p.count; for (let i = 0; i < n; i++) p.setY(i, getH(p.getX(i), p.getZ(i))); terrainGeo.computeVertexNormals();
-  terrainGeo2 = terrainGeo.toNonIndexed(); const P2 = terrainGeo2.attributes.position, N2 = terrainGeo2.attributes.normal, tri = P2.count / 3, col = new Float32Array(P2.count * 3);
-  for (let i = 0; i < tri; i++) { const y = (P2.getY(i * 3) + P2.getY(i * 3 + 1) + P2.getY(i * 3 + 2)) / 3, slope = 1 - N2.getY(i * 3), j = 0.8 + hash(i, 7) * 0.4; let r = 0.62, gg = 0.66, b = 0.6;
-    if (y < -1.2) { r = 0.7; gg = 0.6; b = 0.55; } if (slope > 0.12) { const k = sstep(0.12, 0.3, slope); r = lerp(r, 0.5, k); gg = lerp(gg, 0.5, k); b = lerp(b, 0.55, k); }
-    for (let v = 0; v < 3; v++) { col[(i * 3 + v) * 3] = r * j; col[(i * 3 + v) * 3 + 1] = gg * j; col[(i * 3 + v) * 3 + 2] = b * j; } }
-  terrainGeo2.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-const ground = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ map: grassTex, color: 0xd2ccc0 })); scene.add(ground);
+}
+const ground = new THREE.Mesh(terrainGeo, new THREE.MeshLambertMaterial({ map: grassTex, color: 0xd2ccc0 }));
+ground.material.onBeforeCompile = sh => { sh.uniforms.fT = FT; // the corners of the field forget what grass is, one pixel at a time
+  sh.vertexShader = 'varying vec2 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position.xz;');
+  sh.fragmentShader = 'varying vec2 vWp; uniform float fT; float fh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec2 q = floor(vWp * 4.0) * 0.25; float d = length(abs(q) - 245.0), w = 1.0 - smoothstep(0.35, 1.0, d / mix(105.0, 200.0, fT)); w = w * 1.25 - 0.12;
+    if (fh(floor(q * 0.5)) * 0.6 + fh(q) * 0.4 < w) { float l = dot(diffuseColor.rgb, vec3(0.6)); vec3 c = q.x > 0.0 ? (q.y < 0.0 ? vec3(0.34, 0.28, 0.12) * (0.55 + 1.6 * l) : vec3(0.27, 0.36, 0.22)) : (q.y < 0.0 ? vec3(0.17, 0.12, 0.07) * (0.5 + 2.0 * l) : vec3(0.27, 0.21, 0.16) * (0.75 + 0.25 * step(0.06, fract(vWp.x * 0.5)))); diffuseColor.rgb = c; } }`); };
 const rockTex = loadPix(ASSETS.rock, 128, true); rockTex.wrapS = rockTex.wrapT = THREE.RepeatWrapping; rockTex.minFilter = THREE.NearestMipmapLinearFilter; rockTex.generateMipmaps = true; rockTex.anisotropy = 4;
 { // the cleft: a finer patch of ground, let into the big one
   const X0 = 20, ZA = -160, ZB = -50, P = terrainGeo.attributes.position, I = terrainGeo.index.array, keep = []; for (let t = 0; t < I.length; t += 3) { const cx = (P.getX(I[t]) + P.getX(I[t + 1]) + P.getX(I[t + 2])) / 3, cz = (P.getZ(I[t]) + P.getZ(I[t + 1]) + P.getZ(I[t + 2])) / 3; if (Math.abs(cx) < X0 && cz > ZA && cz < ZB) continue; keep.push(I[t], I[t + 1], I[t + 2]); } terrainGeo.setIndex(keep);
   const hx = [0, 1, 1.8, 2.4]; for (let x = 2.8; x < 7; x += 0.35) hx.push(x); hx.push(7.6, 9, 12, 16, 20, 20.4); const xs = [...hx.slice(1).reverse().map(v => -v), ...hx], zs = [ZA - 0.4]; for (let z = ZA; z <= ZB; z += z > -143 && z < -136 ? 0.5 : 2) zs.push(z); zs.push(ZB + 0.4);
   const lin = (a, f) => { const i = Math.floor(a / 5) * 5, t = (a - i) / 5; return f(i) * (1 - t) + f(i + 5) * t; }, edgeH = (x, z) => Math.abs(x) >= X0 ? lin(z, q => getH(Math.sign(x) * X0, q)) : z <= ZA ? lin(x, q => getH(q, ZA)) : z >= ZB ? lin(x, q => getH(q, ZB)) : getH(x, z); /* the rim follows the big ground's straight edges exactly */
-  const pos = [], uvG = [], uvR = [], col = [], G = [], K = [], W = xs.length; for (const z of zs) for (const x of xs) { const c = Math.abs(x) < 14 ? cleft(x, z) : 0, sk = Math.abs(x) > X0 || z < ZA || z > ZB; pos.push(x, edgeH(x, z) - (sk ? 1 : 0), z); uvG.push((x + 300) / 600, 1 - (z + 300) / 600); uvR.push((z < -136 ? x : z) / 5, (z < -136 ? c : Math.abs(x) + c) / 5); const q = lerp(0.75, 0.05, sstep(2, 15, c)) * (0.85 + 0.3 * hash(z * 2 | 0, x * 9 | 0)); col.push(q * 0.62, q * 0.5, q * 0.36); }
+  const pos = [], uvG = [], uvR = [], col = [], G = [], K = [], W = xs.length; for (const z of zs) for (const x of xs) { const c = Math.abs(x) < 14 ? cleft(x, z) : 0, sk = Math.abs(x) > X0 || z < ZA || z > ZB; pos.push(x, edgeH(x, z) - (sk ? 1 : 0), z); uvG.push((x + 500) / 1000, 1 - (z + 500) / 1000); uvR.push((z < -136 ? x : z) / 5, (z < -136 ? c : Math.abs(x) + c) / 5); const q = lerp(0.75, 0.05, sstep(2, 15, c)) * (0.85 + 0.3 * hash(z * 2 | 0, x * 9 | 0)); col.push(q * 0.62, q * 0.5, q * 0.36); }
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1, deep = Math.max(...[a, b, c, d].map(k => Math.abs(pos[k * 3]) < 14 ? cleft(pos[k * 3], pos[k * 3 + 2]) : 0)); (deep > 0.35 ? K : G).push(a, c, b, b, c, d); }
   const mk = (ix, uv, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(G.concat(K)); g.computeVertexNormals(); g.setIndex(ix); scene.add(new THREE.Mesh(g, mat)); };
   mk(G, uvG, ground.material); mk(K, uvR, new THREE.MeshLambertMaterial({ map: rockTex, vertexColors: true })); }
+{ // the ground in tiles, so only the part in front of you is ever drawn
+  const P = terrainGeo.attributes.position, I = terrainGeo.index.array, by = new Map(), S = 125; for (let t = 0; t < I.length; t += 3) { const x = (P.getX(I[t]) + P.getX(I[t + 1]) + P.getX(I[t + 2])) / 3, z = (P.getZ(I[t]) + P.getZ(I[t + 1]) + P.getZ(I[t + 2])) / 3, k = Math.floor((x + 500) / S) * 8 + Math.floor((z + 500) / S); if (!by.has(k)) by.set(k, []); by.get(k).push(I[t], I[t + 1], I[t + 2]); }
+  for (const ix of by.values()) { const g = new THREE.BufferGeometry(), b = new THREE.Box3(), v = V(); for (const n in terrainGeo.attributes) g.setAttribute(n, terrainGeo.attributes[n]); g.setIndex(ix); for (const i of ix) b.expandByPoint(v.fromBufferAttribute(P, i)); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, ground.material); m.userData.c = g.boundingSphere.center; m.userData.r = g.boundingSphere.radius; TILES.push(m); scene.add(m); }
+  for (const [x, z, w, d] of [[0, -750, 2000, 500], [0, 750, 2000, 500], [-750, 0, 500, 1000], [750, 0, 500, 1000]]) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate(x, -0.02, z); const q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, (q.getX(i) + 500) / 1000, 1 - (q.getZ(i) + 500) / 1000); scene.add(new THREE.Mesh(g, ground.material)); } }
 // smooth, one dry-grass photo crushed to small pixels; no patchwork of shaded triangles;
 const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 14, 8), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); dome.renderOrder = -2; scene.add(dome);
 const moon = new THREE.Mesh(new THREE.SphereGeometry(16, 8, 6), new THREE.MeshBasicMaterial({ map: moonTex, fog: false })); moon.position.set(-190, 250, -230); scene.add(moon);
@@ -267,7 +279,7 @@ function stepAnims() { if (!STEP.tick) return; for (let i = ANIMS.length - 1; i 
 (async () => { const L = new GLTFLoader(); for (const k in ASSETS.models) { try { const bin = atob(ASSETS.models[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); MDL[k] = await L.parseAsync(u.buffer, ''); if (SCULPT.test(k)) { prepSculpt(k); continue; } uglify(MDL[k].scene, k === 'pool' ? 128 : k === 'bedroom' ? 96 : k === 'cave' ? 64 : /^(rooms|rooms2)$/.test(k) ? 64 : 40); } catch (e) { console.warn('model', k, e); } }
   modelsReady = true; window.__modelsReady = true; for (const f of modelWaiters.splice(0)) try { f(); } catch (e) { console.error(e); } })();
 // ---------- sculpted creatures: every bone rests unrotated, so they can be posed directly ----------
-const SCULPT = /^(ape|apelo|hand|lurker|seeker|jebodie|stilt|man|bell)$/, RIGS = [];
+const SCULPT = /^(ape|apelo|hand|lurker|seeker|jebodie|stilt|man|bell|shade)$/, RIGS = [];
 function prepSculpt(k) { const S = MDL[k]; S.rest = {}; S.scene.updateMatrixWorld(true); let top = 0;
   S.scene.traverse(o => { if (o.isBone) S.rest[o.name] = o.getWorldPosition(V()); if (!o.isMesh) return; const t = o.material.map; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
     o.material = new THREE.MeshLambertMaterial({ map: t, name: o.material.name, emissive: 0x2c2c2c, emissiveMap: t }); const g = o.geometry; g.computeBoundingBox(); top = Math.max(top, g.boundingBox.max.y); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.35; }); S.top = top; }
@@ -276,7 +288,7 @@ function flashLit(m, gain = 1) { m.onBeforeCompile = sh => { sh.fragmentShader =
 function mkRig(name, h, o = {}) { // -> { g, m, b: bones, rest, meshes }
   const g = new THREE.Group(), S = MDL[name], R = { g, name, b: {}, rest: S ? S.rest : {}, meshes: [], kind: o.kind || name, ph: Math.random() * 6, amp: 0, t: Math.random() * 9, mode: o.mode || '', k: 0, last: V(), wp: V(), was: false }; g.userData.rig = R; if (!S || !S.rest) return R;
   const m = R.m = SkeletonUtils.clone(S.scene); R.s = h ? h / S.top : 1; m.scale.setScalar(R.s); g.add(m);
-  m.traverse(x => { if (x.isBone) { R.b[x.name] = x; x.userData.p0 = x.position.clone(); } if (x.isMesh) { R.meshes.push(x); x.material = o.black ? BLACKM : x.material.clone(); if (!o.black) { if (o.tint) x.material.color.set(o.tint); if (o.em !== undefined) x.material.emissive.setScalar(o.em); if (o.nofog) x.material.fog = false; if (/^(lurker|seeker|stilt|jebodie|man)$/.test(name)) flashLit(x.material, o.gain || 1); } } });
+  m.traverse(x => { if (x.isBone) { R.b[x.name] = x; x.userData.p0 = x.position.clone(); } if (x.isMesh) { R.meshes.push(x); x.material = o.black ? BLACKM : name === 'shade' ? new THREE.MeshBasicMaterial({ map: x.material.map, fog: false }) : x.material.clone(); if (!o.black) { if (o.tint) x.material.color.set(o.tint); if (o.em !== undefined && x.material.emissive) x.material.emissive.setScalar(o.em); if (o.nofog) x.material.fog = false; if (/^(lurker|seeker|stilt|jebodie|man)$/.test(name)) flashLit(x.material, o.gain || 1); } } });
   if (o.anim !== false) RIGS.push(R); return R; }
 const _k1 = V(), _k2 = V(), _k3 = V(), _k4 = V(), _k5 = V(), _k6 = V(), _k7 = V(), _kq = new THREE.Quaternion(), _kr = new THREE.Quaternion(), _ks = new THREE.Quaternion(), _km = new THREE.Matrix4(), _kn = new THREE.Matrix4();
 function bonePos(b, out) { out.copy(b.position); for (let p = b.parent; p && p.isBone; p = p.parent) out.applyQuaternion(p.quaternion).add(p.position); return out; }
@@ -482,7 +494,7 @@ function poseGorilla(a) {
   const H = a.head.position; T1.set(0, 0, -1).applyQuaternion(a.head.quaternion);
   let dy = Math.atan2(-T1.x, -T1.z) - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += a.yawed ? dy * 0.25 : dy; a.yawed = true; TQ.setFromAxisAngle(UPV, a.yaw);
   const rot = (x, y, z) => T2.set(x, y, z).applyQuaternion(TQ);
-  const gy = H.x > 2500 ? (a.floorY ?? (LEV[JEBL].H && H.x > CAVE_X(JEBL) - 90 ? LEV[JEBL].H(H.x, H.z) : 0)) : getH(H.x, H.z); // below ground every place has its own floor
+  const gy = H.x > 2500 ? (a.floorY ?? (LEV[JEBL].H && H.x > CAVE_X(JEBL) - 90 && H.x < CAVE_X(JEBL) + 200 ? LEV[JEBL].H(H.x, H.z) : 0)) : getH(H.x, H.z); // below ground every place has its own floor
   if (a.rig) poseApe(a, gy);
   if (a.beam.visible) { const hd = a.torchHand === 2 ? a.lh : a.rh; a.beam.position.copy(hd.position); a.beam.quaternion.copy(hd.quaternion); }
 }
@@ -524,7 +536,9 @@ onModels(() => { if (!MDL.oak) return; const t = inst('oak', 15, { mats: true })
   const pts = []; // the same tree, over and over: one dead straight avenue through the whole world, one orchard nobody planted, and a few on their own
   for (let z = -156; z <= 214; z += 10) if (Math.abs(z - 4) > 15) pts.push([-13, z, 0.9, 1], [13, z, 0.9, 1]);
   for (let x = 85; x <= 185; x += 20) for (let z = -70; z <= 70; z += 20) pts.push([x, z, 0.8, 1]);
-  for (let tries = 0, n = 0; n < 34 && tries < 2000; tries++) { const a = rnd() * 6.283, d = 60 + rnd() * 160, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 30 || (x > 60 && Math.abs(z) < 90) || pts.some(q => Math.hypot(q[0] - x, q[1] - z) < 26)) continue; n++; pts.push([x, z, 0.9 + rnd() * 0.5, 1]); }
+  for (const [x, z] of PEAKS.slice(6)) pts.push([x, z, 1.1, 1, 17.5, Math.PI]); /* two of the hills have theirs the wrong way up */
+  for (let i = 0; i < 46; i++) { const a = i * 0.42, d = 12 + i * 1.45; pts.push([-COR + Math.cos(a) * d, -COR + Math.sin(a) * d, 0.5 + (i % 7) * 0.16, 1, i % 3 === 0 ? 15 * (0.5 + (i % 7) * 0.16) + 2 : i % 3 === 1 ? 1.5 + i * 0.2 : 0, i % 3 === 0 ? Math.PI : i % 3 === 1 ? 1.57 : 0.3]); }
+  for (let tries = 0, n = 0; n < 95 && tries < 4000; tries++) { const a = rnd() * 6.283, d = 60 + rnd() * 340, x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) < 30 || (x > 60 && x < 210 && Math.abs(z) < 90) || Math.hypot(Math.abs(x) - COR, Math.abs(z) - COR) < 85 || peakH(x, z) > 3 || pts.some(q => Math.hypot(q[0] - x, q[1] - z) < 26)) continue; n++; pts.push([x, z, 0.9 + rnd() * 0.5, 1]); }
   const geo = new THREE.PlaneGeometry(w, h); geo.translate(0, h / 2, 0); const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: rt.texture, alphaTest: 0.5, transparent: false }), pts.length); im.frustumCulled = false; im.userData.pts = pts; scene.add(im); TREELINE.push(im); faceTrees(true); });
 // the safe place, once in a long while, is not: while you are not looking, the treeline comes in
 const FIELDX = { t: 0, done: false, missed: false, moved: null, seen: 0, away: 0 };
@@ -537,11 +551,12 @@ function stepFieldX(dt) { if (CAVE.on || !TREELINE.length) return; const P = TRE
 const GIG = { m: null, cool: 40, t: 0, look: 0 };
 function stepGiggle(dt, px, pz) { const l = CAVE.layer; if (![2, 3, 5].includes(l) || SEEK.m || CAVE.redA > 0.3) { if (GIG.m) GIG.m.visible = false; return; }
   if (!GIG.m) { GIG.m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.92), new THREE.MeshBasicMaterial({ map: CRT.face, transparent: true, alphaTest: 0.3, depthWrite: false })); GIG.m.visible = false; scene.add(GIG.m); }
-  const m = GIG.m; if (!m.visible) { GIG.cool -= dt; if (GIG.cool > 0) return; const p = losPoint(l, px, pz, 7, 16); if (!p || crowded(l, p, null)) { GIG.cool = 3; return; } m.position.set(p.x, rr(0.35, 1.1), p.z); m.visible = true; GIG.t = 0; GIG.look = 0; playSnd('laugh2', { pos: m.position, vol: 0.85, rate: rr(1.25, 1.45) }); return; }
+  const m = GIG.m; if (!m.visible) { GIG.cool -= dt; if (GIG.cool > 0 || !hellOK()) return; const p = losPoint(l, px, pz, 7, 16); if (!p || crowded(l, p, null)) { GIG.cool = 3; return; } m.position.set(p.x, rr(0.35, 1.1), p.z); m.visible = true; hellScare(); GIG.t = 0; GIG.look = 0; playSnd('laugh2', { pos: m.position, vol: 0.85, rate: rr(1.25, 1.45) }); return; }
   GIG.t += dt; m.lookAt(px, m.position.y, pz); if (viewDot(m.position) > 0.9) GIG.look += dt;
-  if (GIG.look > 0.22 || GIG.t > 7) { m.visible = false; GIG.cool = rr(45, 90); if (GIG.look > 0.22) playSnd('laugh2', { pos: m.position, vol: 0.5, rev: true, rate: 1.6, dur: 0.6 }); } }
-const _TM = new THREE.Matrix4(), _TQ = new THREE.Quaternion(), _TS = V(), _TP = V();
-function faceTrees(force) { if (!TREELINE.length || CAVE.on || (!force && !STEP.tick)) return; headWorld(_TP); const x0 = _TP.x, z0 = _TP.z; for (const im of TREELINE) { im.userData.pts.forEach((q, i) => { _TQ.setFromAxisAngle(UPV, Math.atan2(x0 - q[0], z0 - q[1])); _TS.set(q[2] * q[3], q[2], q[2]); _TM.compose(_TP.set(q[0], getH(q[0], q[1]) - 0.3, q[1]), _TQ, _TS); im.setMatrixAt(i, _TM); }); im.instanceMatrix.needsUpdate = true; } }
+  if (GIG.look > 0.22 || GIG.t > 7) { m.visible = false; GIG.cool = l === 5 ? rr(135, 270) : rr(45, 90); if (GIG.look > 0.22) playSnd('laugh2', { pos: m.position, vol: 0.5, rev: true, rate: 1.6, dur: 0.6 }); } }
+const _TR = new THREE.Quaternion(), ZAX = V(0, 0, 1), _TM = new THREE.Matrix4(), _TQ = new THREE.Quaternion(), _TS = V(), _TP = V();
+function faceTrees(force) { if (!TREELINE.length || CAVE.on || (!force && !STEP.tick)) return; headWorld(_TP); const x0 = _TP.x, z0 = _TP.z; for (const im of TREELINE) { im.userData.pts.forEach((q, i) => { if (q.kx !== q[0] || q.kz !== q[1]) { q.kx = q[0]; q.kz = q[1]; q.y = getH(q[0], q[1]) - 0.3; q.d = Math.hypot(q[0], q[1]); q.a = hash(i, 11); q.b = hash(i, 23); } const w = sstep(0, 150, q.d - lerp(330, 85, FT.value)); /* further out, and later, trees forget which way up they go */
+  _TQ.setFromAxisAngle(UPV, Math.atan2(x0 - q[0], z0 - q[1])); const ro = (q[5] || 0) + w * w * (q.b - 0.5) * 6.2; if (ro) _TQ.multiply(_TR.setFromAxisAngle(ZAX, ro)); _TS.set(q[2] * q[3], q[2] * (1 + w * q.a * 0.9), q[2]); _TM.compose(_TP.set(q[0], q.y + (q[4] || 0) + w * q.a * q.a * 13, q[1]), _TQ, _TS); im.setMatrixAt(i, _TM); }); im.instanceMatrix.needsUpdate = true; } }
 // ---------- mimics: something wearing a friend's body and name, following you ----------
 const MIM = { a: null, state: 'off', cool: rr(35, 60), l: 0, t: 0, life: 0, look: 0, near: 0, step: 0, waved: false, p: V() };
 const LOOKALIKE = { O: '0', I: '1', E: '3', A: '4', S: '5', B: '8', L: 'I', G: '6' };
@@ -560,23 +575,23 @@ function spawnMimic() {
 function mimicSeen(p, cosA = 0.7) { headWorld(_b); camera.getWorldDirection(_d); const dx = p.x - _b.x, dz = p.z - _b.z, d = Math.hypot(dx, dz) || 1; return (dx * _d.x + dz * _d.z) / (d * Math.hypot(_d.x, _d.z) || 1) > cosA; }
 function stepMimic(dt, t) {
   if (!started) return;
-  if (!MIM.a) { if (!mimicOK(CAVE.layer) || PSY.freeze) return; MIM.cool -= dt; if (MIM.cool <= 0) { MIM.cool = rr(70, 130); spawnMimic(); } return; }
+  if (!MIM.a) { if (!mimicOK(CAVE.layer) || PSY.freeze) return; MIM.cool -= dt; if (MIM.cool <= 0) { MIM.cool = CAVE.layer === 5 ? rr(210, 390) : rr(70, 130); spawnMimic(); } return; }
   const A = MIM.a; if (MIM.l !== CAVE.layer) { killMimic(); MIM.cool = rr(30, 60); return; }
   MIM.t += dt; headWorld(_a); const P = MIM.p, dx = _a.x - P.x, dz = _a.z - P.z, d = Math.hypot(dx, dz) || 1, seen = mimicSeen(P) && d < 45;
   const gy = groundH(P.x, P.z); let face = Math.atan2(-dx, -dz), bob = 0, black = PSY.blackFaces;
   if (MIM.state === 'follow') {
     if (seen) { MIM.look += dt; MIM.near = Math.max(0, MIM.near - dt * 0.5); // looked at: it stands still, like a friend would
       if (MIM.look > 5 && !MIM.waved) { MIM.waved = true; A.lh.visible = A.rh.visible = true; if (Math.random() < 0.5) playSnd('call', { pos: A.head.position, vol: 0.35, rate: 0.9 }); }
-      if (d < 3.2) { MIM.state = 'reveal'; MIM.t = 0; playSnd('scream', { pos: A.head.position, vol: 0.9, rev: true, rate: 0.7 }); playSnd('laugh', { pos: A.head.position, vol: 0.5, rev: true, rate: 0.55, delay: 0.2 }); setTag(A, [...MIM.src.n].map(c => Math.random() < 0.5 ? pick([...GLYPH]) : c).join('')); FX.shake = Math.max(FX.shake, 0.3); }
+      if (d < 3.2 && hellOK()) { hellScare(); MIM.state = 'reveal'; MIM.t = 0; playSnd('scream', { pos: A.head.position, vol: 0.9, rev: true, rate: 0.7 }); playSnd('laugh', { pos: A.head.position, vol: 0.5, rev: true, rate: 0.55, delay: 0.2 }); setTag(A, [...MIM.src.n].map(c => Math.random() < 0.5 ? pick([...GLYPH]) : c).join('')); FX.shake = Math.max(FX.shake, 0.3); }
     } else { MIM.look = 0; A.lh.visible = A.rh.visible = false; MIM.waved = false;
       const want = d > 7 ? 1.7 : d > 3.6 ? 0.8 : 0; // walks up behind you, then stays there
       if (want > 0 && !STALK.state.match(/freeze|dark|red|run|got/)) { const sx = dx / d * want * dt, sz = dz / d * want * dt; if (!inCaveWall(P.x + sx, P.z + sz)) { P.x += sx; P.z += sz; } else if (!inCaveWall(P.x + sx, P.z)) P.x += sx; else if (!inCaveWall(P.x, P.z + sz)) P.z += sz; bob = Math.abs(Math.sin(t * 5)) * 0.05; if (CAVE.on && (MIM.step -= dt) <= 0) { MIM.step = 0.62; playSnd('step', { pos: P, vol: 0.18 }); } }
       if (d < 5) MIM.near += dt; if (d > 60) { P.x = _a.x - dx / d * 30; P.z = _a.z - dz / d * 30; }
-      if (MIM.near > 9) { MIM.state = 'rush'; MIM.t = 0; playSnd('scream', { pos: P, vol: 1, rate: 0.8 }); }
+      if (MIM.near > 9 && hellOK()) { hellScare(); MIM.state = 'rush'; MIM.t = 0; playSnd('scream', { pos: P, vol: 1, rate: 0.8 }); }
     }
     if (MIM.t > MIM.life && !seen) { killMimic(); return; }
   } else if (MIM.state === 'rush') { black = true; const sp = 7 * dt; P.x += dx / d * sp; P.z += dz / d * sp; bob = Math.abs(Math.sin(t * 14)) * 0.08;
-    if (d < 1.1) { killMimic(); jumpscare('catch'); if (CAVE.on) { const l = CAVE.layer; setTimeout(() => { if (CAVE.layer === l) setCave(0); }, 1700); } return; }
+    if (d < 1.1) { killMimic(); hellScare(); jumpscare('catch'); if (CAVE.on) { const l = CAVE.layer; setTimeout(() => { if (CAVE.layer === l) setCave(0); }, 1700); } return; }
   } else if (MIM.state === 'reveal') { black = true; bob = -MIM.t * 0.3; A.head.rotation.z = 0; face += Math.sin(t * 40) * 0.2; if (MIM.t > 0.9) { killMimic(); flash(0x000000, 0.7, 0.05); PSY.v = Math.min(1, PSY.v + 0.15); return; } }
   A.floorY = gy; A.head.position.set(P.x, gy + 1.55 + bob, P.z); A.head.quaternion.setFromAxisAngle(UPV, face); if (MIM.state === 'reveal') A.head.rotateZ(0.9);
   if (A.lh.visible) { const w = Math.sin(t * 6); _c.set(Math.cos(face), 0, -Math.sin(face)); A.lh.position.set(P.x - _c.x * 0.4, gy + 0.6, P.z - _c.z * 0.4); A.rh.position.set(P.x + _c.x * 0.3, gy + 1.9 + w * 0.15, P.z + _c.z * 0.3); }
@@ -716,8 +731,10 @@ function localCaught() {
   const a = rnd() * 0 + Math.random() * 6.28; rig.position.set(Math.cos(a) * 5, 0, 4 + Math.sin(a) * 5); pv.set(0, 0, 0); vy = 0;
 }
 // ---------- the cave layers: dark, quiet, rusted; something that looks like a person waits in them ----------
-const CAVE = { txtT: 0, txtK: 0, on: false, layer: 0, red: 0, redA: 0, t: 0, nextNoise: 8, mon: null, state: 'none', timer: 0, seen: 0, kid: null };
-const CAVE_X = l => 3000 + l * 400, CAVE_HALF = 34, RED_FOG = new THREE.Color(0x600000), RED_FOG2 = new THREE.Color(0xff1a10), BLACK_FOG = new THREE.Color(0x020203), STALK_RED = new THREE.Color(0x7a0400);
+const CAVE = { txtT: 0, txtK: 0, on: false, layer: 0, red: 0, redA: 0, t: 0, nextNoise: 8, mon: null, state: 'none', timer: 0, seen: 0, kid: null, hcd: 0 };
+/* HELL (level 5): one cooldown shared by every scare there, so they stay rare and never bunch up */
+const hellOK = () => CAVE.layer !== 5 || CAVE.hcd <= 0 && !CAVE.mon, hellScare = () => { if (CAVE.layer === 5) CAVE.hcd = 60; };
+const CAVE_X = l => 3000 + l * 400, CAVE_HALF = 34, RED_FOG = new THREE.Color(0x600000), RED_FOG2 = new THREE.Color(0xff1a10), BLACK_FOG = new THREE.Color(0x020203), SICK_FOG = new THREE.Color(0xc4ad5c), STALK_RED = new THREE.Color(0x7a0400);
 const groundH = (x, z) => { if (!CAVE.on) return getH(x, z); const f = LEV[CAVE.layer].H; return f ? f(x, z) : 0; };
 const redM = new THREE.Mesh(new THREE.SphereGeometry(0.41, 12, 8), new THREE.MeshBasicMaterial({ color: 0xaa0000, transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false })); redM.renderOrder = 996; camera.add(redM);
 const cTextCv = document.createElement('canvas'); cTextCv.width = 1024; cTextCv.height = 320; const cTextCtx = cTextCv.getContext('2d'), cTextTex = new THREE.CanvasTexture(cTextCv), CT_LINES = ['FIND UNREAL ONE', 'IT KILL YOU NOW', 'KILL KILL KILL KILL KILL KILL'];
@@ -734,7 +751,7 @@ const LEV = [
   { name: 'TILING', fog: 0x0c0c0d, near: 4, far: 34, hemi: 0xa8f0ec, hi: 1.0, gnd: 0x101818, sat: 1.0, mon: true },
   { name: 'BOOK', fog: 0x050403, near: 1.5, far: 9, hemi: 0xffb070, hi: 1.7, gnd: 0x2a1a0c, sat: 1.0, mon: false, hush: true },
   { name: 'HELL', fog: 0x080000, near: 2, far: 22, hemi: 0xff5030, hi: 1.1, gnd: 0x200000, mon: true, kids: 0.16, hell: true }];
-const NLEV = LEV.length; LEV.push({ name: 'BEDROOM', fog: 0x000000, near: 2.5, far: 11, hemi: 0x506070, hi: 0.5, gnd: 0x101010, sat: 1.3, mon: false, bed: true }); const BEDL = LEV.length - 1; LEV.push({ name: 'DEEP', fog: 0x6e675b, near: 8, far: 185, hemi: 0xd0c0a8, hi: 1.15, gnd: 0x1c1610, sat: 1.0, mon: false, jeb: true }); const JEBL = LEV.length - 1;
+const NLEV = LEV.length; LEV.push({ name: 'BEDROOM', fog: 0x000000, near: 2.5, far: 11, hemi: 0x506070, hi: 0.5, gnd: 0x101010, sat: 1.3, mon: false, bed: true }); const BEDL = LEV.length - 1; LEV.push({ name: 'DEEP', fog: 0x6e675b, near: 8, far: 185, hemi: 0xd0c0a8, hi: 1.15, gnd: 0x1c1610, sat: 1.0, mon: false, jeb: true }); const JEBL = LEV.length - 1; LEV.push({ name: 'FORGOT', fog: 0x8a7a3a, near: 2, far: 24, hemi: 0xfff0b8, hi: 1.35, gnd: 0x5a4a20, sat: 1.0, mon: true }); const FORG = LEV.length - 1;
 for (let l = 1; l < LEV.length; l++) { LEV[l].spawn = V(CAVE_X(l), 0, 0); LEV[l].bounds = [CAVE_X(l) - 30, CAVE_X(l) + 30, -30, 30]; LEV[l].props = []; }
 const GRIDS = []; // per room maze: a 20 cm floor grid marking where real wall surfaces stand
 function buildGrid(root) { root.updateMatrixWorld(true); const B = new THREE.Box3().setFromObject(root), c = 0.2, w = Math.ceil((B.max.x - B.min.x) / c) + 2, h = Math.ceil((B.max.z - B.min.z) / c) + 2, a = new Uint8Array(w * h), G = { x0: B.min.x - c, z0: B.min.z - c, c, w, h, a };
@@ -754,7 +771,7 @@ function openNear(l, cx, cz, rMin, rMax) { const b = LEV[l].bounds; for (let i =
 function findMat(name, re) { let f = null; if (MDL[name]) MDL[name].scene.traverse(o => { if (!f && o.isMesh) for (const m of [].concat(o.material)) if (re.test(m.name) || (m.map && re.test(m.map.name || ''))) f = m; }); return f; }
 function mergeByMat(root) { // many downloaded pieces -> one mesh per material (Quest can't afford thousands of draw calls)
   root.updateMatrixWorld(true); const by = new Map();
-  root.traverse(o => { if (!o.isMesh || !o.visible) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) for (const at of Object.values(g.attributes)) { const A = at.array, k = at.itemSize; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const x = A[(t + 1) * k + c]; A[(t + 1) * k + c] = A[(t + 2) * k + c]; A[(t + 2) * k + c] = x; } } const m = [].concat(o.material)[0]; if (!by.has(m)) by.set(m, []); by.get(m).push(g); });
+  root.traverse(o => { if (!o.isMesh || !o.visible) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); for (const n of ['position', 'normal', 'uv']) { const a = g.attributes[n]; if (a && a.normalized) { const f = new Float32Array(a.count * a.itemSize), w = a.array instanceof Int16Array ? 32767 : a.array instanceof Uint16Array ? 65535 : a.array instanceof Int8Array ? 127 : 255; for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = Math.max(-1, a.array[a.isInterleavedBufferAttribute ? i * a.data.stride + a.offset + c : i * a.itemSize + c] / w); g.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)); } } g.applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) for (const at of Object.values(g.attributes)) { const A = at.array, k = at.itemSize; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const x = A[(t + 1) * k + c]; A[(t + 1) * k + c] = A[(t + 2) * k + c]; A[(t + 2) * k + c] = x; } } const m = [].concat(o.material)[0]; if (!by.has(m)) by.set(m, []); by.get(m).push(g); });
   const out = new THREE.Group();
   for (const [m, gs] of by) { const G = new THREE.BufferGeometry(); for (const at of ['position', 'normal', 'uv']) { if (!gs.every(g => g.attributes[at])) continue; const n = gs.reduce((t, g) => t + g.attributes[at].array.length, 0), arr = new Float32Array(n); let k = 0; for (const g of gs) { arr.set(g.attributes[at].array, k); k += g.attributes[at].array.length; } G.setAttribute(at, new THREE.BufferAttribute(arr, at === 'uv' ? 2 : 3)); }
     m.side = THREE.DoubleSide; if (m.visible !== false) out.add(new THREE.Mesh(G, m)); gs.forEach(g => g.dispose()); }
@@ -777,8 +794,15 @@ function roomLevel(l, name, s, swapMat, nx = 3, nz = 3, cols = {}) { // a downlo
   else { const cl = new Map(); all.traverse(x => { if (!x.isMesh) return; const m0 = [].concat(x.material)[0]; if (!cl.has(m0)) { const c = m0.clone(), k = Object.keys(cols).find(k => m0.name.includes(k)); if (k !== undefined) { if (cols[k] === null) c.visible = false; else { c.color.set(cols[k]); if (c.emissive) { c.emissive.set(cols[k]).multiplyScalar((cols.glowK && cols.glowK[k] !== undefined ? cols.glowK[k] : cols.glow !== undefined ? cols.glow : 0.45) * 0.55); c.emissiveMap = null; } if (cols.stretch && cols.stretch[k] && c.map) { c.map = c.map.clone(); c.map.wrapS = c.map.wrapT = THREE.RepeatWrapping; c.map.repeat.set(...cols.stretch[k]); c.map.needsUpdate = true; } } } if (l === 2 && m0.name.includes('carpet')) { c.color.set(0xffffff); c.map = confetti.clone(); c.map.needsUpdate = true; c.map.repeat.set(2.6, 2.6); c.emissiveMap = c.map; c.emissive.set(0x707070); } cl.set(m0, c); } x.material = cl.get(m0); }); }
   buildGrid(all);
   const B = new THREE.Box3().setFromObject(all), g = mergeByMat(all); scene.add(g);
-  LEV[l].bounds = [B.min.x + 0.8, B.max.x - 0.8, B.min.z + 0.8, B.max.z - 0.8]; LEV[l].room = g; LEV[l].top = B.max.y - 0.05; LEV[l].span = Math.max(B.max.x - B.min.x, B.max.z - B.min.z) / 2; LEV[l].spawn = openNear(l, o, 0, 0, 6) || V(o, 0, 0); return g;
+  LEV[l].bounds = [B.min.x + 0.8, B.max.x - 0.8, B.min.z + 0.8, B.max.z - 0.8]; LEV[l].room = g; LEV[l].top = B.max.y - 0.05; LEV[l].span = Math.max(B.max.x - B.min.x, B.max.z - B.min.z) / 2; LEV[l].spawn = openNear(l, o, 0, 0, 6) || V(o, 0, 0); forgetful(l, g, l === FORG ? 0.55 : 0); return g;
 }
+function forgetful(l, root, base) { const b = LEV[l].bounds, C = { value: new THREE.Vector4((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[1] - b[0]) / 2, (b[3] - b[2]) / 2) }, B = { value: base }; // walls lean, ceilings sag and the paper goes blank, worst in the corners. nothing moves at floor level, so what you bump into stays true
+  root.traverse(x => { if (!x.isMesh) return; for (const m of [].concat(x.material)) { m.onBeforeCompile = sh => { sh.uniforms.fT = FT; sh.uniforms.fC = C; sh.uniforms.fB = B;
+    sh.vertexShader = 'uniform float fT, fB; uniform vec4 fC; varying float vFw; varying vec3 vFp;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec2 q = abs(position.xz - fC.xy) / fC.zw; float w = max(fB, smoothstep(0.22, 0.75, q.x * q.y)) * (0.3 + 0.7 * fT); vFw = w; vFp = position;
+        transformed.xz += vec2(sin(position.z * 0.8 + position.y * 1.7), cos(position.x * 0.7 + position.y * 1.3)) * position.y * 0.24 * w; transformed.y += sin(position.x * 0.9) * cos(position.z * 0.8) * smoothstep(1.0, 3.0, position.y) * 0.8 * w; }`);
+    sh.fragmentShader = 'varying float vFw; varying vec3 vFp;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 k = floor(vFp * 3.0); float n = fract(sin(dot(k, vec3(12.9898, 78.233, 37.719))) * 43758.5453); if (n < vFw * 0.85) diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.45))) * vec3(1.0, 0.86, 0.45) + vec3(0.05, 0.04, 0.01); }`); }; m.needsUpdate = true; } }); }
 function place(l, obj, p, ry = 0) { obj.position.copy(p); obj.rotation.y = ry; scene.add(obj); LEV[l].props.push(obj); return obj; }
 function letters(l, word, p, ry, size) { const cs = [...word]; let x = -cs.length * size * 0.42; const g = new THREE.Group(); for (const ch of cs) { if (ch !== ' ') { const b = inst('balloon', size, { node: 'Balloon_' + ch, mats: true, tint: pick([0xff2a6a, 0xffd020, 0x30c0ff, 0x9a40ff, 0xff7a10]) }); b.position.set(x, rr(-0.08, 0.08), 0); b.rotation.z = rr(-0.25, 0.25); g.add(b); } x += size * 0.85; } return place(l, g, p, ry); }
 onModels(() => {
@@ -787,7 +811,7 @@ onModels(() => {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(380, 380), new THREE.MeshLambertMaterial({ map: ft, color: 0x6e6254 })); fl.rotation.x = -Math.PI / 2; fl.position.set(o, 0, 0); scene.add(fl);
     const gib = place(l, inst('gibbet', 16, { mats: true }), V(o, 0, -38), 0.5); gib.traverse(x => { if (x.isMesh) for (const m of [].concat(x.material)) m.color && m.color.multiplyScalar(0.3); }); gib.updateMatrixWorld(true); const gb = new THREE.Box3().setFromObject(gib), gc = gb.getCenter(V()); LEV[l].hang = place(l, (() => { const R = mkRig('man', 4.2, { em: 0.12 }); R.big = true; return R.g; })(), V(o + 7.2, 6.75, -43), 0.5) /* on the end of the right-hand rope */; LEV[l].bounds = [o - 180, o + 180, -180, 180]; LEV[l].spawn = V(o, 0, 45); }
   // KIDS PARTY: a blue, smeared kids' maze with balloons nobody came for
-  { const l = 2; roomLevel(l, 'rooms', 1.6, null, 3, 3, { wallpaper: 0x4a4ae0, carpet: 0x2a3cff, drop_ceiling: 0xb8b0ff, trim: 0x5a5ac0, glow: 0.7, glowK: { drop_ceiling: 1.8, carpet: 0.15 }, stretch: { wallpaper: [0.12, 0.6], drop_ceiling: [0.05, 8], carpet: [5, 5] } }); const o = CAVE_X(l);
+  { const l = 2; roomLevel(l, 'rooms', 1.6, null, 4, 4, { wallpaper: 0x4a4ae0, carpet: 0x2a3cff, drop_ceiling: 0xb8b0ff, trim: 0x5a5ac0, glow: 0.7, glowK: { drop_ceiling: 1.8, carpet: 0.15 }, stretch: { wallpaper: [0.12, 0.6], drop_ceiling: [0.05, 8], carpet: [5, 5] } }); const o = CAVE_X(l);
     const words = ['HAPPY BIRTHDAY', 'COME PLAY', 'STAY', 'HAPPY BIRTHDAY', 'WHERE ARE YOU']; for (let i = 0; i < words.length; i++) { const p = openNear(l, o, 0, 4, LEV[l].span * 0.9); if (p) letters(l, words[i], p.setY(2.3 + rr(0, 0.5)), rr(0, 6.28), 0.42); }
     for (let i = 0; i < 34; i++) { const p = openNear(l, o, 0, 3, LEV[l].span); if (p) { const b = place(l, inst('balloon', 0.5, { node: pick(['Balloon_Balloon', 'Balloon_Heart', 'Balloon_Star', 'Balloon_Dog', 'Balloon_Poodle']), mats: true, tint: pick([0xff2a6a, 0xffd020, 0x30c0ff, 0x9a40ff]) }), p.setY(rr(0.2, 3.2)), rr(0, 6.28)); b.userData.bob = rr(0, 6); } }
     const bh = openNear(l, o, 0, 8, LEV[l].span); if (bh) place(l, inst('inflatables', 2.4, { node: 'inflatable_BounceHouse_B', tint: 0xff8ad0 }), bh, rr(0, 6.28)); }
@@ -796,10 +820,14 @@ onModels(() => {
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), tm); fl.rotation.x = -Math.PI / 2; fl.position.set(o, 0, 0); scene.add(fl); LEV[l].bounds = [o - 150, o + 150, -150, 150]; LEV[l].span = 60; LEV[l].spawn = V(o, 0, 0);
     LEV[l].watchers = [place(l, mkRig('apelo', 4.5, { black: true }).g, V(o + rr(-8, 8), 0, -34), 0)]; }
   // BOOK: carpeted rooms, shelves far taller than the ceiling
-  { const l = 4; roomLevel(l, 'rooms', 1.5, null, 3, 3, { drop_ceiling: 0x0c0804, wallpaper: 0x3a2c18, carpet: 0x3a1010, trim: 0x1a1008, white_light: 0x2a1a0a, glow: 0.2 }); const o = CAVE_X(l);
+  { const l = 4; roomLevel(l, 'rooms', 1.5, null, 4, 4, { drop_ceiling: 0x0c0804, wallpaper: 0x3a2c18, carpet: 0x3a1010, trim: 0x1a1008, white_light: 0x2a1a0a, glow: 0.2 }); const o = CAVE_X(l);
     const SH = []; for (let i = 0, n = 0; i < 400 && n < 70; i++) { const p = openNear(l, o, 0, 2.5, LEV[l].span); if (!p || gridHit(p.x, p.z, 1.75) || Math.hypot(p.x - LEV[l].spawn.x, p.z - LEV[l].spawn.z) < 5.5 || SH.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 3.4)) continue; SH.push(p); n++; place(l, inst('bookshelf', 7, { mats: true, tint: 0x24140a }), p, pick([0, Math.PI / 2, Math.PI, -Math.PI / 2]) + rr(-0.15, 0.15)); COLS.push([p.x - 0.9, p.x + 0.9, p.z - 0.9, p.z + 0.9, -1, 8]); } }
+  // the one that isn't on any list
+  { const l = FORG, o = CAVE_X(l); roomLevel(l, 'rooms2', 1.6, null, 3, 6, { wallpaper: 0xc9b25a, carpet: 0x8f7a3c, drop_ceiling: 0xc8bc8a, trim: 0x8a7434, glow: 0.35 });
+    for (const w of ['SKY', 'TREE', 'HOME', 'MOM', 'GRASS', 'WHO']) { const p = openNear(l, o, 0, 5, LEV[l].span); if (p) letters(l, w, p.setY(rr(0.2, 1.4)), rr(0, 6.28), 0.5); }
+    for (let i = 0; i < 5; i++) { const p = openNear(l, o, 0, 6, LEV[l].span); if (!p) continue; const b = place(l, inst('bookshelf', 2.2, { mats: true, tint: 0x6a5428 }), p.setY(i % 2 ? 2.9 : -0.9), rr(0, 6.28)); if (i % 2) b.rotation.z = Math.PI; } }
   // HELL: the maze again, red, full of black gorillas that always face you
-  { const l = 5; roomLevel(l, 'rooms', 1.8, null, 3, 3, { drop_ceiling: 0x2a1008, wallpaper: 0x6a3a28, carpet: 0x3a1208, trim: 0x200a04, white_light: 0xff2a10, glow: 0.25, stretch: { wallpaper: [0.15, 0.5] } }); const o = CAVE_X(l); LEV[l].watchers = [];
+  { const l = 5; roomLevel(l, 'rooms', 1.8, null, 4, 4, { drop_ceiling: 0x2a1008, wallpaper: 0x6a3a28, carpet: 0x3a1208, trim: 0x200a04, white_light: 0xff2a10, glow: 0.25, stretch: { wallpaper: [0.15, 0.5] } }); const o = CAVE_X(l); LEV[l].watchers = [];
     for (let i = 0; i < 14; i++) { const p = openNear(l, o, 0, 6, LEV[l].span); if (p) { const W = mkRig('apelo', 1.9, { black: true }); W.cull = 26; LEV[l].watchers.push(place(l, W.g, p, 0)); } } }
 });
 function mkPerson() { const R = mkRig('man', 1.8, { em: 0.8 }), g = new THREE.Group(); g.add(R.g); g.userData = { body: R.g, rig: R, dark: false }; return g; }
@@ -826,7 +854,7 @@ function walkTo(l, sx, sz, max, dMin, dMax) { /* a clear spot you can really wal
   for (let n = 0; n < 60 && out.length; n++) { const q = out.splice(Math.random() * out.length | 0, 1)[0]; if (!solid(q.x, q.z, 0.7)) return q; } return null; }
 onModels(() => { // a way out of every hidden place: the bedroom's own door model, standing alone, marked EXIT
   if (!BED.door) return; const src = BED.door, db = new THREE.Box3().setFromObject(src), dh = db.max.y - db.min.y || 2;
-  for (const l of [1, 2, 3, 4, 5, BEDL]) { const sp = LEV[l].spawn; if (!sp) continue; let p = l === BEDL ? null : walkTo(l, sp.x, sp.z, 7, 2.4, 5);
+  for (const l of [1, 2, 3, 4, 5, BEDL, FORG]) { const sp = LEV[l].spawn; if (!sp) continue; let p = l === BEDL ? null : walkTo(l, sp.x, sp.z, 7, 2.4, 5);
     for (let i = 0; i < 60 && !p; i++) { const q = openNear(l, sp.x, sp.z, l === BEDL ? 1.1 : 2.2, l === BEDL ? 2.2 : 4); if (q && !gridHit(q.x, q.z, 0.7) && (l !== BEDL || !BED.dc || Math.hypot(q.x - BED.dc.x, q.z - BED.dc.z) > 1.6)) p = q; }
     if (!p) continue; const m = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ map: [].concat(src.material)[0].map || null, color: 0xb8b0a0, side: THREE.DoubleSide })); const w = new THREE.Group(), inner = new THREE.Group(); inner.add(m); if (!FDOOR.src) FDOOR.src = w;
     m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); inner.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(inner), c2 = b2.getCenter(V()); inner.position.set(-c2.x, -b2.min.y, -c2.z); w.add(inner); const s2 = b2.getSize(V()), thinX = s2.x < s2.z; w.scale.setScalar(2.1 / dh);
@@ -835,8 +863,36 @@ onModels(() => { // a way out of every hidden place: the bedroom's own door mode
 });
 // two doors standing in the grass, a long way apart. they are the same door
 const FDOOR = { src: null, at: [[-128, 46], [135, -40]], on: true, cool: 0 };
-onModels(() => { if (!FDOOR.src) return; for (const [x, z] of FDOOR.at) { const d = FDOOR.src.clone(true); d.traverse(m => { if (!m.isMesh) return; const g = m.geometry = m.geometry.clone(), P = g.attributes.position; g.computeBoundingBox(); const b = g.boundingBox, sz = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], ax = [0, 1, 2].sort((i, j) => sz[j] - sz[i]), lo = [b.min.x, b.min.y, b.min.z], uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const q = [P.getX(i), P.getY(i), P.getZ(i)]; uv[i * 2] = (q[ax[1]] - lo[ax[1]]) / sz[ax[0]] * 0.4; uv[i * 2 + 1] = (q[ax[0]] - lo[ax[0]]) / sz[ax[0]] * 0.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); m.material = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xf4ecd8, emissive: 0x3a382f, side: THREE.DoubleSide }); }); d.position.set(x, getH(x, z) - 0.02, z); d.rotation.y = 0.6; scene.add(d); } });
-function stepFDoor(dt) { if (!FDOOR.src || CAVE.on) return; headWorld(_a); let near = 99; FDOOR.at.forEach((q, i) => { const d = Math.hypot(_a.x - q[0], _a.z - q[1]); near = Math.min(near, d); if (d < 0.7 && FDOOR.on) { FDOOR.on = false; const t = FDOOR.at[1 - i]; rig.position.x += t[0] - q[0]; rig.position.z += t[1] - q[1]; rig.position.y = getH(t[0], t[1]); bump.s = null; near = 0; flash(0x000000, 1, 0.35); playSnd('creak', { vol: 0.7, rate: 0.8 }); } }); if (near > 2) FDOOR.on = true; }
+function mkDoor(mat) { const d = FDOOR.src.clone(true); d.traverse(m => { if (!m.isMesh) return; const g = m.geometry = m.geometry.clone(), P = g.attributes.position; g.computeBoundingBox(); const b = g.boundingBox, sz = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z], ax = [0, 1, 2].sort((i, j) => sz[j] - sz[i]), lo = [b.min.x, b.min.y, b.min.z], uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const q = [P.getX(i), P.getY(i), P.getZ(i)]; uv[i * 2] = (q[ax[1]] - lo[ax[1]]) / sz[ax[0]] * 0.4; uv[i * 2 + 1] = (q[ax[0]] - lo[ax[0]]) / sz[ax[0]] * 0.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); m.material = mat; }); d.rotation.y = 0; return d; }
+const DOORM = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xf4ecd8, emissive: 0x3a382f, side: THREE.DoubleSide });
+// ---------- the corners of the field: places it only half remembers. it gets worse the longer you stay ----------
+const FORGET = { m: 0, w: 0, snd: 20, cor: [], you: null, yt: 0, bed: V(), word: V() };
+onModels(() => { if (!FDOOR.src) return; const grp = (x, z) => { const g = new THREE.Group(); scene.add(g); FORGET.cor.push({ g, x, z }); return g; }, C = COR;
+  { // north-east: rooms, left out in the grass. one is the right way up, and has a door in it
+    const g = grp(C, -C), S = 1.35, src = inst('rooms', 3 * S), cl = new Map(); src.traverse(m => { if (!m.isMesh) return; const k = [].concat(m.material)[0]; if (!cl.has(k)) cl.set(k, k.clone()); m.material = cl.get(k); }); src.updateMatrixWorld(true); const pr = mergeByMat(src), bx = new THREE.Box3().setFromObject(pr);
+    for (const m of pr.children) { const G = m.geometry, P = G.attributes.position, keep = []; for (let t = 0; t < P.count; t += 3) { let side = true, y0 = 9; for (let k = 0; k < 3; k++) { if (P.getZ(t + k) < bx.max.z - 0.7) side = false; y0 = Math.min(y0, P.getY(t + k)); } if (!side || y0 > 3 * S - 0.2) keep.push(t, t + 1, t + 2); } G.setIndex(keep); m.material.emissive && m.material.emissive.set(0x2a2410); }
+    const put = (x, y, z, rx, ry, rz) => { const q = new THREE.Group(); for (const m of pr.children) q.add(new THREE.Mesh(m.geometry, m.material)); q.position.set(C + x, y, -C + z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
+    const home = put(0, 0.03, 0, 0, 0, 0); buildGrid(home); put(-34, -2.9, 8, 0.05, 0.7, -0.04); put(30, 3, -22, 0.35, 2.1, 0.5); put(-8, 13, 38, Math.PI, 0.4, 0.06); put(38, 10, 26, Math.PI / 2, 0, 0.3); put(-26, -1.6, -40, 0.12, 1.2, 0.22);
+    let q = null; for (let i = 0; i < 400 && !q; i++) { const a = i * 2.4, d = Math.sqrt(i) * 0.5, x = C + Math.cos(a) * d, z = -C - 4 + Math.sin(a) * d; if (!gridHit(x, z, 0.95)) q = [x, z]; } FDOOR.at.push(q || [C, -C], [PEAKS[0][0], PEAKS[0][1]]); }
+  { // south-east: it kept the words and lost the things
+    const g = grp(C, C), M = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xe8e0cc, emissive: 0x2a2820 }), tmp = new THREE.Group(), w = (word, x, z, ry, size, y = 0) => { const L = new THREE.Group(); [...word].forEach((ch, i) => { const b = inst('balloon', size, { node: 'Balloon_' + ch }); b.position.x = (i - (word.length - 1) / 2) * size * 0.86; L.add(b); }); L.position.set(C + x, y, C + z); L.rotation.y = ry; tmp.add(L); };
+    w('TREE', -40, -30, 0.7, 4.5); w('TREE', -12, -48, 0.2, 5.5); w('TREE', 34, -34, -0.6, 4); w('TREE', 46, 8, -1.4, 5); w('TREE', -50, 14, 1.3, 5); w('TREE', 20, 44, 3.0, 4.6); w('HILL', -20, 36, 2.6, 7, -2.2); w('GRASS', 6, -14, 0.1, 0.5); w('GRASS', -14, 6, 1.0, 0.5); w('GRASS', 18, 12, -0.8, 0.5); w('SKY', 0, 0, 0.3, 6, 17); w('BIRD', 16, -8, 0.9, 0.7, 8); w('YOU', -6, 20, 2.9, 1.7); w('DOOR', 14, 24, 2.7, 0.62, 0.02); w('DOOR', 14, 24, 2.7, 0.62, 0.68);
+    w('DOOR', 14, 24, 2.7, 0.62, 1.34); FORGET.word.set(C + 14, 0, C + 24); tmp.traverse(m => { if (m.isMesh) m.material = M; }); tmp.updateMatrixWorld(true); g.add(mergeByMat(tmp)); }
+  { // south-west: a door is a door is a door. one of them is painted a different black
+    const g = grp(-C, C), tmp = new THREE.Group(), one = mkDoor(DOORM), db = new THREE.Box3().setFromObject(one), ds = db.getSize(V()), slab = new THREE.BoxGeometry(Math.max(ds.x, ds.z), ds.y, Math.max(0.05, Math.min(ds.x, ds.z) * 0.5)); slab.translate(0, ds.y / 2, 0); for (let i = 0; i < slab.attributes.uv.count; i++) slab.attributes.uv.setXY(i, slab.attributes.uv.getY(i) * 0.4, slab.attributes.uv.getX(i) * 0.17); /* the knobs would cost 160,000 triangles */ for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { if (i === 2 && j === -1) continue; const d = new THREE.Mesh(slab, DOORM), k = Math.hypot(i, j); d.position.set(-C + i * 7, -0.38 * k + 0.02, C + j * 7); d.rotation.set(0.05 * i * (k > 2 ? 1 : 0), 0, 0.06 * j * (k > 2 ? 1 : 0)); d.scale.multiplyScalar(1 + (k > 3.5 ? 1.2 : 0)); tmp.add(d); } tmp.updateMatrixWorld(true); g.add(mergeByMat(tmp));
+    const b = mkDoor(new THREE.MeshBasicMaterial({ color: 0x020202, fog: false, side: THREE.DoubleSide })); FORGET.bed.set(-C + 14, 0, C - 7); b.position.copy(FORGET.bed); g.add(b); }
+  grp(-C, -C); // north-west: the trees are wrong (they live with the other trees), and someone is standing in the middle
+  { const top = (i, o, dy = 0) => { const q = PEAKS[i]; o.position.set(q[0], getH(q[0], q[1]) + dy, q[1]); scene.add(o); return o; }; // something to find on every summit
+    top(1, inst('gibbet', 7, { mats: true })); top(2, inst('bookshelf', 6, { mats: true, tint: 0x5a4020 })); { const L = new THREE.Group(), M = new THREE.MeshLambertMaterial({ map: woodTex, color: 0xe8e0cc }); [...'JUMP'].forEach((ch, i) => { const b = inst('balloon', 1.6, { node: 'Balloon_' + ch }); b.traverse(m => { if (m.isMesh) m.material = M; }); b.position.x = (i - 1.5) * 1.4; L.add(b); }); top(3, L); }
+    top(4, inst('plate', 0.08, { mats: true })).scale.multiplyScalar(4); for (let i = 0; i < 3; i++) { const st = inst('steak', 0.05, { mats: true }); st.scale.multiplyScalar(2.2); const a = i * 2.1, x = PEAKS[4][0] + Math.cos(a) * 2, z = PEAKS[4][1] + Math.sin(a) * 2; st.position.set(x, getH(x, z) + 0.05, z); scene.add(st); JEB.steaks.push(st); } }
+});
+function stepForget(dt) { FORGET.m += dt / 60; FT.value = Math.min(1, 0.12 + Math.min(0.2, META.visits * 0.03) + FORGET.m / 18); if (CAVE.on) return; headWorld(_a); const F = FORGET; if (STEP.tick) { for (const t of TILES) t.visible = Math.hypot(t.userData.c.x - _a.x, t.userData.c.z - _a.z) - t.userData.r < 245; for (const c of F.cor) c.g.visible = Math.hypot(c.x - _a.x, c.z - _a.z) < 300; }
+  const d = Math.hypot(Math.abs(_a.x) - COR, Math.abs(_a.z) - COR); F.w = 1 - sstep(45, lerp(100, 170, FT.value), d);
+  if (F.w > 0.35 && (F.snd -= dt) <= 0) { F.snd = rr(16, 34); playSnd(pick(['churchbell', 'laugh', 'creak', 'call', 'knock']), { pos: aroundMe(12, 30), rev: true, rate: rr(0.35, 0.6), vol: 0.7, ref: 6 }); }
+  if (Math.hypot(_a.x - F.bed.x, _a.z - F.bed.z) < 0.7) return setCave(BEDL); if (Math.hypot(_a.x - F.word.x, _a.z - F.word.z) < 1.0) return setCave(FORG);
+  if (_a.x < -140 && _a.z < -140) { F.yt -= dt; if (!F.you && F.yt <= 0) { F.you = makeAvatar(myColor); setTag(F.you, myName); F.you.p = V(-COR, 0, -COR); F.you.lh.visible = F.you.rh.visible = false; } if (F.you && STEP.tick) { const q = Math.hypot(_a.x + COR, _a.z + COR), f = Math.atan2(-(_a.x + COR), -(_a.z + COR)); poseCopy(F.you, 0, q < 9 ? f : f + Math.PI, false, false); if (q < 2.6) { playSnd('laugh', { pos: F.you.p, rev: true, rate: 0.6, vol: 0.9 }); playSnd('static', { vol: 0.5, rate: 0.5 }); scene.remove(F.you.g); F.you = null; F.yt = 90; flash(0x000000, 1, 0.25); } } } else if (F.you) { scene.remove(F.you.g); F.you = null; } }
+onModels(() => { if (!FDOOR.src) return; FDOOR.at.forEach(([x, z], i) => { const d = mkDoor(DOORM); d.position.set(x, getH(x, z) + (i === 2 ? 0.03 : -0.02), z); d.rotation.y = 0.6; scene.add(d); }); });
+function stepFDoor(dt) { if (!FDOOR.src || CAVE.on) return; headWorld(_a); let near = 99; FDOOR.at.forEach((q, i) => { const d = Math.hypot(_a.x - q[0], _a.z - q[1]); near = Math.min(near, d); if (d < 0.7 && FDOOR.on) { FDOOR.on = false; const t = FDOOR.at[i ^ 1]; rig.position.x += t[0] - q[0]; rig.position.z += t[1] - q[1]; rig.position.y = getH(t[0], t[1]); bump.s = null; near = 0; flash(0x000000, 1, 0.35); playSnd('creak', { vol: 0.7, rate: 0.8 }); } }); if (near > 2) FDOOR.on = true; }
 function stepExits() { headWorld(_a); for (const e of EXITS) { if (e.l !== CAVE.layer) continue; const d = Math.hypot(_a.x - e.p.x, _a.z - e.p.z); if (d > e.arm) e.armed = true; if (e.armed && d < 0.75 && CAVE.t > 1.2 && !(LEV[e.l].bed && BED.phase === 'burst')) { e.armed = false; playSnd('creak', { vol: 0.7 }); setCave(0); return true; } } return false; }
 const JEB = { meat: 0, onPlate: 0, steaks: [] };
 // THE CANYON: fifty metres of rock on both sides, a strip of sky, a china plate on the floor of it, and JEBODIE, who is always hungry
@@ -911,14 +967,15 @@ onModels(() => { // the cone-headed ones: far off, still, gone when you come clo
   for (let i = 0; i < 2; i++) { const p = openNear(2, CAVE_X(2), 0, 10, LEV[2].span); if (p) addCreep(2, 2.5, p, { near: 5, min: 8, max: 14, kind: i ? 'tall' : 'cone' }); }
   addCreep(3, 5.6, V(CAVE_X(3) + 14, 0, -18), { min: 17, max: 25, near: 9, nofog: true }); addCreep(3, 4.5, V(CAVE_X(3) - 14, 0, -18), { min: 12, max: 20, near: 7, nofog: true, kind: 'tall' });
   for (let i = 0; i < 3; i++) { const p = openNear(4, CAVE_X(4), 0, 6, LEV[4].span); if (p) addCreep(4, 2.8, p, { near: 3.5, min: 4.5, max: 8, nofog: true, lift: i ? 1.8 : 1.4, kind: i ? 'cone' : 'tall' }); }
-  for (let i = 0; i < 6; i++) { const p = openNear(5, CAVE_X(5), 0, 8, LEV[5].span); if (p) addCreep(5, 2.7, p, { near: 6, min: 9, max: 18, nofog: true, lift: 1.3, kind: i % 2 ? 'tall' : 'cone' }); }
+  for (let i = 0; i < 4; i++) { const p = openNear(5, CAVE_X(5), 0, 8, LEV[5].span); if (p) addCreep(5, 2.7, p, { near: 6, min: 9, max: 18, nofog: true, lift: 1.3, kind: i % 2 ? 'tall' : 'cone' }); }
+  for (const [l, h, a, b, n, c] of [[2, 2.5, 3.5, 10, 2, 30], [5, 2.6, 3.5, 10, 2.2, 25], [FORG, 2.6, 4, 14, 2.5, 8], [BEDL, 2.3, 1.6, 5, 0.9, 6]]) addCreep(l, h, V(0, -999, 0), { kind: 'shade', min: a, max: b, near: n, cool: c }); // the plain black one, in the corner of an ordinary room
   for (const c of CREEPS) if (c.l === 0) c.g.visible = false;
 });
 function setCave(l) { // l = 0: the field; 1..5: the places beneath
   bump.last = null;
   { let first = true; for (const c of CREEPS) if (c.l === l && l > 0) { c.g.visible = false; c.cool = first ? 1.2 : rr(4, 12); if (first && l === 1) c.ahead = true; first = false; } }
   if (!started || l === CAVE.layer) return; for (const e of PSY.events) e.dur = Math.min(e.dur || 0, e.t + 0.05);
-  clearCEV(); CEV.t = rr(40, 70); CAVE.layer = l; CAVE.on = l > 0; CAVE.t = 0; if (GIG.m) GIG.m.visible = false; for (const e of EXITS) e.armed = false; resetSeek(); resetHush(); resetHM(); killStalk(); killMon(); killMimic(); MIM.cool = Math.max(MIM.cool, rr(25, 45)); stopKids(); if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 0; CAVE.state = 'wait'; CAVE.timer = rr(14, 22); CAVE.nextNoise = rr(5, 8); CAVE.seen = 0; FX.grey = 0;
+  if (CAVE.layer === 5) { MIM.cool = Math.min(MIM.cool, rr(25, 45)); GIG.cool = Math.min(GIG.cool, rr(45, 90)); } /* HELL's long timers stay in HELL */ clearCEV(); CEV.t = l === 5 ? rr(120, 210) : rr(40, 70); if (l === 5) { CAVE.hcd = Math.max(CAVE.hcd, 45); GIG.cool = Math.max(GIG.cool, rr(120, 210)); } CAVE.layer = l; CAVE.on = l > 0; CAVE.t = 0; if (GIG.m) GIG.m.visible = false; for (const e of EXITS) e.armed = false; resetSeek(); resetHush(); resetHM(); killStalk(); killMon(); killMimic(); MIM.cool = Math.max(MIM.cool, l === 5 ? rr(75, 135) : rr(25, 45)); stopKids(); if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 0; CAVE.state = 'wait'; CAVE.timer = l === 5 ? rr(45, 65) : rr(14, 22); CAVE.nextNoise = rr(5, 8); CAVE.seen = 0; FX.grey = 0;
   if (CAVE.on) rig.position.copy(LEV[l].spawn); else { const a = Math.random() * 6.28, x = Math.cos(a) * 5, z = 4 + Math.sin(a) * 5; rig.position.set(x, getH(x, z), z); }
   pv.set(0, 0, 0); vy = 0; grounded = true; flash(0x000000, 1, 0.5); if (CAVE.on && LEV[l].kids) setTimeout(() => { if (CAVE.layer === l) startKids(LEV[l].kids); }, 600); playSnd('thud', { vol: 0.8, rate: 0.5 });
   for (const k of KEYS) if (k.l === l) { k.g.visible = false; k.cool = Math.min(Math.max(k.cool, 0), 3) || 0.3; }
@@ -944,15 +1001,16 @@ function caveStep(dt, t) {
   if (LV.hang) LV.hang.rotation.y = Math.sin(CAVE.t * 0.15) * 0.5;
   for (const pr of LV.props) if (pr.userData.bob !== undefined && STEP.tick) pr.position.y += Math.sin(CAVE.t * 0.7 + pr.userData.bob) * 0.004;
   if (STEP.tick && (LV.room || LV.props.length)) { const ei = (1 - CAVE.redA) * (1 - HUSH.a * 0.9); if (Math.abs((LV.lastEI ?? 1) - ei) > 0.02) { LV.lastEI = ei; const f = x => { if (x.isMesh) for (const q of [].concat(x.material)) if (q.emissive) q.emissiveIntensity = ei; }; if (LV.room) LV.room.traverse(f); for (const pr of LV.props) pr.traverse(f); } }
+  if (CAVE.layer === 5) CAVE.hcd -= dt;
   stepCEV(dt); stepGiggle(dt, px, pz); if (LV.seek) stepSeek(dt, px, pz); if (LV.hush) stepHush(dt); if (CAVE.layer === 1) stepHM(dt, px, pz);
   if (!LV.mon) return;
-  if (CAVE.state === 'wait') { CAVE.timer -= dt; if (CAVE.timer <= 0 && MDL.man) { const p = openNear(CAVE.layer, px, pz, 12, 26); if (p) { m = CAVE.mon = mkPerson(); m.position.copy(p); scene.add(m); CAVE.state = 'person'; CAVE.seen = 0; } else CAVE.timer = 2; } return; }
+  if (CAVE.state === 'wait') { CAVE.timer -= dt; if (CAVE.timer <= 0 && MDL.man && hellOK()) { const p = openNear(CAVE.layer, px, pz, 12, 26); if (p) { m = CAVE.mon = mkPerson(); m.position.copy(p); scene.add(m); CAVE.state = 'person'; CAVE.seen = 0; } else CAVE.timer = 2; } return; }
   if (!m) return; const dx = px - m.position.x, dz = pz - m.position.z, dist = Math.hypot(dx, dz) || 1; if (STEP.tick) m.rotation.y = Math.atan2(dx, dz);
   const walk = (sp) => { const nx = m.position.x + dx / dist * sp * dt, nz = m.position.z + dz / dist * sp * dt; if (!inCaveWall(nx, m.position.z)) m.position.x = nx; if (!inCaveWall(m.position.x, nz)) m.position.z = nz; };
   const mix = m.userData.body && m.userData.body.userData.mix;
   if (CAVE.state === 'person') { CAVE.grey = clamp(1.15 - dist / 16, 0, 1); const obs = viewDot(m.position) > 0.35; if (mix) mix.timeScale = obs ? 0 : 1; if (obs) CAVE.seen += dt; else walk(1.5); if (dist < 5 || (CAVE.seen > 2.4 && dist < 20)) { CAVE.state = 'turn'; CAVE.timer = 1.5; if (m.userData.rig) m.userData.rig.mode = 'turn'; } }
-  else if (CAVE.state === 'turn') { CAVE.timer -= dt; m.visible = Math.sin(CAVE.t * 60) > -0.4; if (Math.random() < dt * 8 && ac) playSnd('static', { vol: 0.5, rate: rr(0.4, 0.8) }); if (CAVE.timer <= 0) { m.visible = true; darken(m); { camera.getWorldDirection(_d); headWorld(_a); const dl = Math.hypot(_d.x, _d.z) || 1, fx = _a.x + _d.x / dl * 1.95, fz = _a.z + _d.z / dl * 1.95; m.position.set(fx, 0, fz); m.traverse(x => { if (x.isMesh) { x.renderOrder = 990; x.frustumCulled = false; x.onBeforeRender = rd => rd.clearDepth(); } }); /* in front of everything, walls too */ } CAVE.state = 'dark'; CAVE.timer = 1.4; if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 1; flash(0xff0000, 0.9, 0.1); startKids(0.85); CAVE.grey = 0; jumpscare(); } }
-  else if (CAVE.state === 'dark') { CAVE.timer -= dt; if (CAVE.timer <= 0) walk(3.3); if (dist < 1.1) { jumpscare('catch'); setCave(0); flash(0x000000, 1, 1.0); PSY.v = Math.min(1, PSY.v + 0.3); } }
+  else if (CAVE.state === 'turn') { CAVE.timer -= dt; m.visible = Math.sin(CAVE.t * 60) > -0.4; if (Math.random() < dt * 8 && ac) playSnd('static', { vol: 0.5, rate: rr(0.4, 0.8) }); if (CAVE.timer <= 0) { m.visible = true; darken(m); { camera.getWorldDirection(_d); headWorld(_a); const dl = Math.hypot(_d.x, _d.z) || 1, fx = _a.x + _d.x / dl * 1.95, fz = _a.z + _d.z / dl * 1.95; m.position.set(fx, 0, fz); m.traverse(x => { if (x.isMesh) { x.renderOrder = 990; x.frustumCulled = false; x.onBeforeRender = rd => rd.clearDepth(); } }); /* in front of everything, walls too */ } CAVE.state = 'dark'; CAVE.timer = 1.4; if (CAVE.creepS) { try { CAVE.creepS.stop(); } catch (e) { } } CAVE.creepS = null; CAVE.red = 1; flash(0xff0000, 0.9, 0.1); startKids(0.85); CAVE.grey = 0; hellScare(); jumpscare(); } }
+  else if (CAVE.state === 'dark') { CAVE.timer -= dt; if (CAVE.timer <= 0) walk(3.3); if (dist < 1.1) { hellScare(); jumpscare('catch'); setCave(0); flash(0x000000, 1, 1.0); PSY.v = Math.min(1, PSY.v + 0.3); } }
 }
 
 // ---------- Birth of Hangman: the game itself. walk into letters to guess. every wrong one, he hangs nearer ----------
@@ -1015,9 +1073,9 @@ const QUIETT = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.31), new THREE.Mes
 function clearCEV() { for (const a of CEV.cop) scene.remove(a.g); CEV.cop = []; CEV.kind = ''; QUIETT.visible = false; PSY.blackFaces = false; PSY.freeze = false; FX.grey = 0; if (CAVE.on && !LEV[CAVE.layer].jeb) CAVE.red = 0; }
 function copyBody(p) { const real = [...avatars.values()].filter(a => a.tagStr); const src = real.length && Math.random() < 0.7 ? (r => ({ n: r.tagStr, c: r.col }))(pick(real)) : FRIENDS.length && Math.random() < 0.5 ? pick(FRIENDS) : { n: myName, c: myColor }; const A = makeAvatar(src.c || 0); setTag(A, src.n); A.p = p.clone(); A.lh.visible = A.rh.visible = false; return A; }
 function poseCopy(A, y, face, armsUp, black = true) { A.floorY = y; A.head.position.set(A.p.x, y + 1.55, A.p.z); A.head.quaternion.setFromAxisAngle(UPV, face); if (armsUp) { A.lh.visible = A.rh.visible = true; A.lh.position.set(A.p.x - 0.35, y + 2.05, A.p.z); A.rh.position.set(A.p.x + 0.35, y + 2.05, A.p.z); } setBlack(A, black); if (!black && A.model && !A.pale) { A.pale = true; A.model.traverse(o => { if (o.isMesh) { o.userData.m0 = o.material = new THREE.MeshBasicMaterial({ map: o.material.map || null, color: 0x9a9a9a, fog: false }); } }); A.jaw = 0.85; } if (!black) for (const f of A.face) f.material = BLACK; poseGorilla(A); placeTag(A); }
-// ---------- the field, one minute in ten: something follows you. then everyone stops, and it runs ----------
-const STALK = { state: '', t: 0, clock: 60, R: null, dk: 0, rd: 0, cop: [], life: 0, dur: 0, d0: 0, name: '', chance: 0.10 };
-const STALKERS = [['lurker', 2.7], ['man', 2.1], ['seeker', 2.9], ['stilt', 3.6]];
+// ---------- the field, one minute in four: something follows you. then everyone stops, and it runs ----------
+const STALK = { state: '', t: 0, clock: 60, R: null, dk: 0, rd: 0, cop: [], life: 0, dur: 0, d0: 0, name: '', chance: 0.25 };
+const STALKERS = [['lurker', 2.7], ['man', 2.1], ['seeker', 2.9], ['stilt', 3.6], ['shade', 3.4]];
 function killStalk() { if (STALK.R) { scene.remove(STALK.R.g); STALK.R = null; } for (const a of STALK.cop) scene.remove(a.g); STALK.cop = []; if (STALK.state) { PSY.freeze = false; PSY.blackFaces = false; FX.shake = 0; } STALK.state = ''; STALK.dk = STALK.rd = 0; STALK.clock = 60; }
 function startStalk(force) { killStalk(); const [n, h] = STALKERS.find(q => q[0] === force) || pick(STALKERS); if (!MDL[n]) return; headWorld(_a); camera.getWorldDirection(_d); const a = Math.atan2(-_d.z, -_d.x) + rr(-0.9, 0.9), x = _a.x + Math.cos(a) * 42, z = _a.z + Math.sin(a) * 42;
   STALK.name = n; STALK.R = mkRig(n, h, { em: 0.45 }); STALK.R.g.position.set(x, getH(x, z), z); scene.add(STALK.R.g); STALK.state = 'follow'; STALK.t = 0; STALK.dur = rr(16, 28); STALK.step = 1; }
@@ -1036,21 +1094,21 @@ function stepStalk(dt) { const S = STALK; if (CAVE.on) { if (S.state) killStalk(
   if (S.state === 'run') { FX.shake = 0.5; /* real time, so a slow frame rate never slows it down */ const w = performance.now() / 1000, rd = Math.max(0.001, w - S.w); S.w = w; S.t = S.rt += rd; const left = Math.max(0.001, 0.7 - S.t + rd), v = Math.min(1, rd / left) * Math.max(0, d - 0.8); P.x += dx / d * v; P.z += dz / d * v; P.y = getH(P.x, P.z); if (S.t < 0.7) return; S.state = 'got'; S.t = 0; g.visible = false; jumpscare('catch'); return; }
   if (S.state === 'got') { FX.shake = 0.3 * (1 - Math.min(1, S.t)); if (S.t > 1.7) { killStalk(); flash(0x000000, 1, 0.8); const a = Math.random() * 6.28, x = Math.cos(a) * 5, z = 4 + Math.sin(a) * 5; rig.position.set(x, getH(x, z), z); pv.set(0, 0, 0); vy = 0; bump.s = null; } } }
 function stepCEV(dt) { const l = CAVE.layer, LV = LEV[l]; headWorld(_a); const px = _a.x, pz = _a.z;
-  if (!CEV.kind) { if (LV.bed || LV.jeb || l === 1 || SEEK.m || HUSH.state !== 'idle' || (CAVE.mon && CAVE.state !== 'wait') || CAVE.txtT > 0) return; CEV.t -= dt; if (CEV.t > 0) return; CEV.t = rr(55, 100);
+  if (!CEV.kind) { if (LV.bed || LV.jeb || l === 1 || SEEK.m || HUSH.state !== 'idle' || (CAVE.mon && CAVE.state !== 'wait') || CAVE.txtT > 0) return; CEV.t -= dt; if (CEV.t > 0 || !hellOK()) return; CEV.t = l === 5 ? rr(165, 300) : rr(55, 100); hellScare();
     CEV.kind = CEV.force || (Math.random() < 0.5 ? 'stare' : 'quiet'); CEV.force = ''; CEV.e = 0; CEV.sound = 0; CEV.moved = 0; CEV.last = rig.position.clone();
     if (CEV.kind === 'stare') { for (let i = 0; i < 5; i++) { const q = openNear(l, px, pz, 4, 9); if (q) CEV.cop.push(copyBody(q)); } playSnd('static', { vol: 0.25, rate: 0.4 }); }
     else { QUIETT.visible = true; playSnd('breath2', { vol: 0.7, rev: true, rate: 0.6 }); } return; }
   CEV.e += dt; const e = CEV.e;
   if (CEV.kind === 'stare') { // only you see this: grey, everyone stops and stares with no face, then it all turns red and they come at you
     FX.grey = e < 0.4 ? e / 0.4 : e < 4.2 ? 1 : 0; PSY.freeze = e > 0.6 && e < 4.2; PSY.blackFaces = e > 1.2;
-    if (e > 4.2 && !CEV.red) { CEV.red = 1; CAVE.red = 1; CAVE.redA = 1; playSnd('scream', { vol: 1.3, rate: 0.6, boost: true }); playSnd('static', { vol: 1, rate: 0.3 }); hiTone(0.9); FX.shake = 0.6; }
+    if (e > 4.2 && !CEV.red) { CEV.red = 1; hellScare(); CAVE.red = 1; CAVE.redA = 1; playSnd('scream', { vol: 1.3, rate: 0.6, boost: true }); playSnd('static', { vol: 1, rate: 0.3 }); hiTone(0.9); FX.shake = 0.6; }
     for (const A of CEV.cop) { const dx = px - A.p.x, dz = pz - A.p.z, d = Math.hypot(dx, dz) || 1; let y = groundH(A.p.x, A.p.z); if (e > 4.4) { const sp = 11 * dt; A.p.x += dx / d * Math.min(sp, d); A.p.z += dz / d * Math.min(sp, d); y += Math.min(1, (e - 4.4) * 2) * 0.6; if (d < 0.9) A.g.visible = false; } poseCopy(A, y, Math.atan2(-dx, -dz), false); }
     if (e > 6.2) { CEV.red = 0; flash(0x000000, 1, 0.25); clearCEV(); } return; }
   if (CEV.kind === 'quiet') { const lv = micLevel(); MIC.lvl = lv; if (lv > 0.06) CEV.sound += dt; else CEV.sound = Math.max(0, CEV.sound - dt * 0.5);
     CEV.moved += Math.hypot(rig.position.x - CEV.last.x, rig.position.z - CEV.last.z); CEV.last.copy(rig.position); QUIETT.visible = e < 1.6 ? Math.sin(e * 30) > -0.3 : e < 9;
     if (Math.random() < dt * 0.6) playSnd(pick(['whisper', 'breath']), { pos: aroundMe(1.5, 4), vol: 0.5, rev: true, rate: rr(0.5, 0.8) });
     const heard = MIC.an ? CEV.sound > 0.3 : CEV.moved > 6; // no microphone: running counts as noise
-    if (e > 1.5 && heard) { clearCEV(); playSnd('scream', { vol: 1.2, rate: 0.5, boost: true }); flash(0xff0000, 1, 0.4); spawnText(V(px, 1.6, pz - 1.4), 'IT HEARD YOU', { w: 1.6, life: 2, color: '#ff1010' }); setTimeout(() => setCave(5), 700); return; }
+    if (e > 1.5 && heard) { hellScare(); clearCEV(); playSnd('scream', { vol: 1.2, rate: 0.5, boost: true }); flash(0xff0000, 1, 0.4); spawnText(V(px, 1.6, pz - 1.4), 'IT HEARD YOU', { w: 1.6, life: 2, color: '#ff1010' }); setTimeout(() => setCave(5), 700); return; }
     if (e > 10) { clearCEV(); playSnd('creak', { vol: 0.5, rate: 0.6 }); } } }
 // ---------- the mind ----------
 const PSY = { v: 0.15, freeze: false, blackFaces: false, next: 6, nextSound: 4, heart: 0, tinn: 0, events: [], lastEv: '' };
@@ -1175,11 +1233,11 @@ function becomeHost() {
   });
   peer.on('error', e => { if (NET.gen !== gen) return; if (e.type === 'unavailable-id') { leaveNet(); setTimeout(autoJoin, 500 + Math.random() * 800); } else if (['network', 'server-error', 'socket-error'].includes(e.type)) { NET.status = 'offline'; leaveNet(); setTimeout(autoJoin, 3000); } });
 }
-function onHostData(pid, d) { if (!d) return; if (d.t === 'p') NET.pose[pid] = { h: d.h, l: d.l, r: d.r, c: d.c, t: d.t2, n: cleanName(d.n) }; else if (d.t === 'bl') { onRing(d.i, false); netSend(d, pid); } }
+function onHostData(pid, d) { if (!d) return; if (d.t === 'p') NET.pose[pid] = { h: d.h, l: d.l, r: d.r, c: d.c, t: d.t2, n: cleanName(d.n) }; else if (d.t === 'bl') { onRing(d.i, false); netSend(d, pid); } else if (d.t === 'sc') { heardScream(d); netSend({ t: 'sc', l: d.l | 0 }, pid); } }
 function onClientData(d) {
   if (!d) return;
   if (d.t === 'w') { applyPlayers(d.p); G.bells = [0, 1, 2, 3, 4].map(i => (d.b >> i) & 1); G.phase = d.ph; G.dawnT = d.d; const L = G.L; L.x = d.L[0]; L.z = d.L[1]; L.ry = d.L[2]; L.mode = ['wait', 'hunt', 'gone'][d.L[3]]; L.moving = d.L[4]; }
-  else if (d.t === 'bl') onRing(d.i, false); else if (d.t === 'ct') localCaught();
+  else if (d.t === 'bl') onRing(d.i, false); else if (d.t === 'ct') localCaught(); else if (d.t === 'sc') heardScream(d);
 }
 const arr = o => { o.getWorldPosition(_a); o.getWorldQuaternion(_q); return [r3(_a.x), r3(_a.y), r3(_a.z), r3(_q.x), r3(_q.y), r3(_q.z), r3(_q.w)]; };
 let netT = 0;
@@ -1208,7 +1266,7 @@ function frame(tms) {
   if (ac) musicStep();
   // listener
   if (ac) { headWorld(_a); camera.getWorldDirection(_d); const l = ac.listener; if (l.positionX) { l.positionX.value = _a.x; l.positionY.value = _a.y; l.positionZ.value = _a.z; l.forwardX.value = _d.x; l.forwardY.value = _d.y; l.forwardZ.value = _d.z; l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0; } else { l.setPosition(_a.x, _a.y, _a.z); l.setOrientation(_d.x, _d.y, _d.z, 0, 1, 0); } }
-  stepMind(dt, t); if (started) stepStalk(dt); stepAvatars(dt); stepMimic(dt, t); stepRigs(); stepHands(dt); faceTrees(); stepFieldX(dt);
+  stepMind(dt, t); if (started) { stepForget(dt); stepStalk(dt); } stepAvatars(dt); stepMimic(dt, t); stepRigs(); stepHands(dt); faceTrees(); stepFieldX(dt);
   // lurker
   const L = G.L, lv = L.mode !== 'gone'; lurker.visible = lv && (L.mode === 'hunt'); if (lurker.visible) { const ly = getH(L.x, L.z); if (STEP.tick) { lurker.position.x = L.x; lurker.position.z = L.z; } lurker.position.y = ly; headWorld(_a); lurker.rotation.y = L.ry + (L.moving ? 0 : 0); const ud = lurker.userData, w = L.moving ? Math.sin(tq * 5) : 0; ud.legs[0].rotation.x = w * 0.7; ud.legs[1].rotation.x = -w * 0.7; ud.arms[0].rotation.x = -w * 0.25; ud.arms[1].rotation.x = w * 0.25; ud.head.rotation.z = 0.35 + (L.moving ? 0 : 0.12 * Math.sin(tq * 2)); if (ac && BEDS.drone) { const dist = Math.hypot(L.x - _a.x, L.z - _a.z); if (dist < 22 && Math.random() < dt * 0.9) playSnd('step', { pos: lurker.position, vol: 0.9, rate: 0.5, ref: 4 }); } }
   if (presenting()) for (const h of hands) { const gp = h.src && h.src.gamepad, pr = !!(gp && gp.buttons[4] && gp.buttons[4].pressed); if (pr && !h.bp) setCave((CAVE.layer + 1) % NLEV); h.bp = pr; }
@@ -1226,18 +1284,18 @@ function frame(tms) {
   // light, sky, fog: dawn, hallucinated tints, stretching, spinning
   dawnAmt += ((G.phase === 'dawn' ? 1 : 0) - dawnAmt) * Math.min(1, dt * 0.5);
   scene.fog.color.lerpColors(NIGHT_FOG, DAWN_FOG, dawnAmt).lerp(new THREE.Color(0x3a0606), FX.sky * 0.55); scene.background.copy(scene.fog.color);
-  const edge = CAVE.on ? 0 : sstep(R - 80, R - 8, Math.hypot(rig.position.x, rig.position.z)); scene.fog.near = lerp(lerp(34, 40, dawnAmt), 1, edge) * (1 - PSY.v * 0.3) * (1 - FX.dark * 0.8); scene.fog.far = lerp(lerp(215, 240, dawnAmt), 20, edge) * (1 - PSY.v * 0.2) * (1 - FX.dark * 0.7) * (1 - FX.sky * 0.4);
+  const edge = CAVE.on ? 0 : sstep(R - 62, R - 8, Math.hypot(rig.position.x, rig.position.z)); scene.fog.near = lerp(lerp(34, 40, dawnAmt), 1, edge) * (1 - PSY.v * 0.3) * (1 - FX.dark * 0.8); scene.fog.far = lerp(lerp(215, 240, dawnAmt), 20, edge) * (1 - PSY.v * 0.2) * (1 - FX.dark * 0.7) * (1 - FX.sky * 0.4);
   hemi.intensity = (1.4 + dawnAmt * 0.5) * (1 - FX.dark * 0.9); moonL.intensity = (0.45 + dawnAmt * 0.5) * (1 - FX.dark);
   dome.material.color.setRGB(1 + dawnAmt * 0.5, 1 + dawnAmt * 0.2, 1 - FX.sky * 0.8 + dawnAmt * 0.0); dome.position.copy(rig.position); FX.spin && (spinA += dt * 9); dome.rotation.y = Math.floor(spinA * 3) / 3;
   moon.material.color.setRGB(1, 1 - FX.sky * 0.85, 1 - FX.sky * 0.9); moon.scale.set(1 + FX.sky * 1.8, 1.7 + FX.sky * 1.8 + FX.stretch * 3, 1 + FX.sky * 1.8);
   CAVE.redA += (CAVE.red - CAVE.redA) * Math.min(1, dt * 1.5);
   { const cf = !CAVE.on ? 500 : LEV[CAVE.layer].H ? 300 : 185; if (camera.far !== cf) { camera.far = cf; camera.updateProjectionMatrix(); } } // below ground, never draw the other places behind the walls
   if (CAVE.on) { const LV = LEV[CAVE.layer]; scene.fog.color.set(LV.fog).lerp(RED_FOG, CAVE.redA); scene.background.copy(scene.fog.color); scene.fog.near = LV.near; scene.fog.far = lerp(LV.far, 10, CAVE.redA); hemi.color.set(LV.hemi).lerp(RED_FOG2, CAVE.redA); hemi.groundColor.set(LV.gnd || 0x3a3a3a); hemi.intensity = (LV.hi + CAVE.redA * 0.7) * (1 - HUSH.a * 0.93); scene.fog.far *= 1 - HUSH.a * 0.6; scene.fog.near *= 1 - HUSH.a * 0.8; moonL.intensity = 0; }
-  else { hemi.color.set(0xeef0e0); hemi.groundColor.set(0x56683a); if (STALK.dk > 0) { const k = STALK.dk, q = STALK.rd; scene.fog.color.lerp(BLACK_FOG, k).lerp(STALK_RED, q); scene.background.copy(scene.fog.color); scene.fog.near = lerp(scene.fog.near, 2, k); scene.fog.far = lerp(scene.fog.far, 34, k); hemi.color.lerp(RED_FOG2, q); hemi.groundColor.lerp(RED_FOG, q); hemi.intensity = lerp(lerp(hemi.intensity, 0.35, k), 1.1, q); moonL.intensity *= 1 - k; } }
+  else { hemi.color.set(0xeef0e0); hemi.groundColor.set(0x56683a); if (FORGET.w > 0) { const w = FORGET.w; scene.fog.color.lerp(SICK_FOG, w * 0.6); scene.background.copy(scene.fog.color); scene.fog.far *= 1 - 0.45 * w; scene.fog.near *= 1 - 0.7 * w; } if (STALK.dk > 0) { const k = STALK.dk, q = STALK.rd; scene.fog.color.lerp(BLACK_FOG, k).lerp(STALK_RED, q); scene.background.copy(scene.fog.color); scene.fog.near = lerp(scene.fog.near, 2, k); scene.fog.far = lerp(scene.fog.far, 34, k); hemi.color.lerp(RED_FOG2, q); hemi.groundColor.lerp(RED_FOG, q); hemi.intensity = lerp(lerp(hemi.intensity, 0.35, k), 1.1, q); moonL.intensity *= 1 - k; } }
   dome.visible = moon.visible = false; stepAnims();
   redM.material.opacity = presenting() ? Math.round(CAVE.redA * 3) / 3 * 0.75 : 0;
   // stretched textures: the world's skin slides and elongates
-  const st = (CAVE.on ? 0.35 : 0) + FX.stretch * 0.65; grassTex.center.set(0.5, 0.5); grassTex.rotation = 0.25 * Math.sin(tq * 0.13); grassTex.repeat.set(106 * (1 + st * 0.3) * (1 + 0.12 * Math.sin(tq * 0.4)), 106 * (1 - st * 0.75) * (1 + 0.15 * Math.sin(tq * 0.31))); grassTex.offset.x = tq * 0.004 + FX.stretch * 0.4 * Math.sin(tq * 2); barkTex.repeat.set(1 - st * 0.8, 1 + st * 5); brickTex.repeat.set(3 + st * 8, 2 - st * 1.8); woodTex.repeat.set(3 - st * 2.7, 3 + st * 12); stoneTex.repeat.set(1 + st * 3, 1 - st * 0.9);
+  const st = (CAVE.on ? 0.35 : 0) + FX.stretch * 0.65; grassTex.center.set(0.5, 0.5); grassTex.rotation = 0.25 * Math.sin(tq * 0.13); grassTex.repeat.set(177 * (1 + st * 0.3) * (1 + 0.12 * Math.sin(tq * 0.4)), 177 * (1 - st * 0.75) * (1 + 0.15 * Math.sin(tq * 0.31))); grassTex.offset.x = tq * 0.004 + FX.stretch * 0.4 * Math.sin(tq * 2); barkTex.repeat.set(1 - st * 0.8, 1 + st * 5); brickTex.repeat.set(3 + st * 8, 2 - st * 1.8); woodTex.repeat.set(3 - st * 2.7, 3 + st * 12); stoneTex.repeat.set(1 + st * 3, 1 - st * 0.9);
   buildTrees(Math.round(st * 40) / 40); chapel.scale.y = 1 + st * 0.9; chapel.position.y = -CP.y * st * 0.9; ground.material.color.setRGB(0.62, 0.7, 0.5);
   // torch
   const th = presenting() ? (torchHandIdx >= 0 ? hands[torchHandIdx] : null) : null; torch.visible = torchOn && (!presenting() || !!th);
@@ -1258,6 +1316,15 @@ let netStarted = false;
 // ---------- the microphone (only if the player lets it in): it can hear you ----------
 const MIC = { an: null, buf: null, lvl: 0 };
 { const b = $('#mic'); if (b) b.onclick = async () => { if (MIC.an) return; try { initAudio(); const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); const src = ac.createMediaStreamSource(st); MIC.an = ac.createAnalyser(); MIC.an.fftSize = 1024; MIC.buf = new Float32Array(MIC.an.fftSize); src.connect(MIC.an); b.setAttribute('aria-pressed', 'true'); b.textContent = 'it can hear you'; } catch (e) { b.textContent = 'no microphone'; } }; }
+// scream into the microphone on any of the scary maps, and everybody who is down there with you gets this
+const HEAR = { m: null, t: 0, cool: 0, loud: 0, LOUD: 0.2, hold: 0.22 };
+{ const t = new THREE.Texture(), im = new Image(); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = ASSETS.hear;
+  const M = o => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, ...o }), g = HEAR.m = new THREE.Group(), bk = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), M({ color: 0x000000 })), f = new THREE.Mesh(new THREE.PlaneGeometry(0.436, 0.49), M({ map: t })); bk.renderOrder = 5002; f.renderOrder = 5003; bk.position.z = -0.48; f.position.z = -0.47; g.add(bk, f); g.userData.f = f; g.visible = false; camera.add(g); }
+const hearHere = () => CAVE.on && CAVE.layer > 0 && CAVE.layer !== BEDL && HEAR.cool <= 0;
+function showHear() { HEAR.t = 1.9; HEAR.cool = 40; HEAR.loud = 0; CAVE.txtT = 0; cTextM.visible = false; hellScare(); silence(0.12); playSnd('static', { vol: 0.9, rate: 0.55 }); playSnd('growl', { vol: 0.8, rate: 0.35, rev: true }); }
+function stepHear(dt) { if (HEAR.cool > 0) HEAR.cool -= dt; if (HEAR.t > 0) { HEAR.t -= dt; const f = HEAR.m.userData.f, u = 1.9 - HEAR.t; HEAR.m.visible = HEAR.t > 0; if (STEP.tick) { f.position.x = u < 0.25 ? rr(-0.03, 0.03) : rr(-0.002, 0.002); f.position.y = u < 0.25 ? rr(-0.02, 0.02) : 0; } f.scale.setScalar(1 + 0.05 * u); if (HEAR.t <= 0) flash(0x000000, 1, 0.5); }
+  if (!MIC.an || !hearHere()) { HEAR.loud = 0; return; } const lv = MIC.lvl = micLevel(); HEAR.loud = lv > HEAR.LOUD ? HEAR.loud + dt : Math.max(0, HEAR.loud - dt * 2); if (HEAR.loud > HEAR.hold) { showHear(); netSend({ t: 'sc', l: CAVE.layer }, null); } }
+function heardScream(d) { if (hearHere() && d.l === CAVE.layer) showHear(); }
 function micLevel() { if (!MIC.an) return 0; MIC.an.getFloatTimeDomainData(MIC.buf); let q = 0; for (const v of MIC.buf) q += v * v; return Math.sqrt(q / MIC.buf.length); }
 // ---------- it remembers you (kept in this browser between visits) ----------
 const META = (() => { let m = {}; try { m = JSON.parse(lsGet('bf_meta') || '{}') || {}; } catch (e) { } return Object.assign({ visits: 0, last: 0, deaths: 0, play: 0, firstName: '' }, m); })();
@@ -1313,7 +1380,7 @@ addEventListener('mouseup', () => { dragging = false; });
   renderer.domElement.addEventListener('touchmove', e => { if (!started || presenting()) return; const t = e.touches[0]; yaw -= (t.clientX - lx) * 0.005; pitch = clamp(pitch - (t.clientY - ly) * 0.005, -1.5, 1.5); mv += Math.abs(t.clientX - lx) + Math.abs(t.clientY - ly); lx = t.clientX; ly = t.clientY; }, { passive: true });
   renderer.domElement.addEventListener('touchend', () => { if (started && !presenting() && mv < 12) actOn(); }); }
 window.__bfReady = true; if (note.textContent === 'Loading…') note.textContent = 'Desktop works anywhere.';
-window.__bf = { STALK, startStalk, stepStalk, killStalk, FDOOR, HM, COLS, stepGT, GT, V, mkRig, scene, applyPlayers, getH, setTag, makeAvatar, RIGS, STEP, CEV, MIC, kickOut, FIELDX, GIG, META, EXITS, renderer, TREELINE, SEEK, HUSH, MIM, spawnMimic, killMimic, JEB, JEBL, CAN, KEYS, BED, BEDL, GRIDS, gridHit, CREEPS, faceFlash, JSG, PEEK, RISE, look: (y, p) => { yaw = y; pitch = p; }, G, PSY, FX, NET, rig, camera, avatars, hallu, hands, BELLS, decals, TREES, touchDecal, onRing, setCave, CAVE, LEV, MDL, COLS, setStarted: () => begin(), getH, lurker, inCaveWall };
+window.__bf = { HEAR, FORGET, FORG, FT, TILES, PEAKS, STALK, startStalk, stepStalk, killStalk, FDOOR, HM, COLS, stepGT, GT, V, mkRig, scene, applyPlayers, getH, setTag, makeAvatar, RIGS, STEP, CEV, MIC, kickOut, FIELDX, GIG, META, EXITS, renderer, TREELINE, SEEK, HUSH, MIM, spawnMimic, killMimic, JEB, JEBL, CAN, KEYS, BED, BEDL, GRIDS, gridHit, CREEPS, faceFlash, JSG, PEEK, RISE, look: (y, p) => { yaw = y; pitch = p; }, G, PSY, FX, NET, rig, camera, avatars, hallu, hands, BELLS, decals, TREES, touchDecal, onRing, setCave, CAVE, LEV, MDL, COLS, setStarted: () => begin(), getH, lurker, inCaveWall };
 </script>
 </body>
 </html>

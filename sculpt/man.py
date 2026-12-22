@@ -9,9 +9,7 @@ for s in (1,-1):
     e(X(S),(.058,.058,.058),'uarm'+t,'coat',.05); c(X(S),X(E),.060,.050,'uarm'+t,'coat',.03); c(X(E),X(L(E,W,.92)),.050,.046,'farm'+t,'coat',.03); c(X(L(E,W,.85)),X(W),.026,.024,'farm'+t,'skin',.008)
     hand(m,W,(.02,-1,.14),(-.2,.1,1),s,'hand'+t,'skin','nail',1.0,.0105,.032,.45,1.0,k=.006)
     c(X(H),X(K),.080,.060,'thigh'+t,'trouser',.05); c(X(K),X((.107,.11,-.015)),.060,.056,'shin'+t,'trouser',.03); c(X((.105,.045,-.055)),X((.112,.042,.10)),.042,.040,'foot'+t,'shoe',.03); e(X((.114,.044,.135)),(.046,.034,.060),'foot'+t,'shoe',.03)
-for y in (1.24,1.13,1.02): e((.008,y,.128-.04*abs(y-1.13)),(.011,.011,.009),'torso','button',.003)
 face(m,(0,1.690,.012),1.12,1.03,'smile','stare',mw=.053,mh=.0105,er=.0172,ex=.034,pup=.0040,hair=True)
-def disp(p,M):
-    k,t=M.w(p,'coat','trouser'); return -(ridge(p*v(9,17,9)+fbm(p*4,2,6)[:,None],3,3)-.6)*.013*(k+t)
-m.disp=disp; m.mats=dict(BASE,coat=lambda p,n,c:ramp(fbm(p*7,3,2),(120,118,112),(172,170,160)),trouser=BASE['black'],lid=solid(10,10,10),button=solid(60,58,54))
+m.disp=lambda p,M:-(fbm(p*v(7,2.4,7),2,6)-.5)*.022*sum(M.w(p,'coat','trouser')) # a plain dark coat: the face is the only thing to look at
+m.mats=dict(BASE,coat=lambda p,n,c:ramp(fbm(p*5,2,2),(30,29,31),(44,42,44)),trouser=BASE['black'],lid=solid(10,10,10),button=solid(60,58,54))
 m.mesh(.0055,8000); m.bake(256); m.save('out/man.glb')

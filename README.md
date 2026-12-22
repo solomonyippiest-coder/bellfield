@@ -40,3 +40,9 @@ The creatures, player, hands and bell are sculpted in code in `sculpt/`. To chan
 - OpenGameArt: *Tileable Grass Textures - Set 1* by Cethiel (CC0); Eyeballs, Balloons, Inflatables, Pool ladder, Lowpoly bookshelf and Backrooms Builder Kit (CC0); Gibbet (CC BY 3.0); body-horror creatures by DiCocco (CC BY 4.0); floor and ceiling photos (CC BY 3.0).
 - Libraries: [three.js](https://threejs.org) and [PeerJS](https://peerjs.com), both MIT.
 - Jump-scare sound and some face images were found online and their owners are unknown. They are not covered by any licence here. If one is yours, open an issue and it will be credited or removed.
+
+## Microphone
+
+Press "let it hear you (mic)" on the front page. On the scary maps, a real scream brings up a screen for everyone on the same map. The sound level is only measured on your own device: no audio is sent or recorded.
+`sculpt/hear.py` makes that picture from a render of the game's own man (`sculpt/hear_src.png`).
+Body proportions were checked against the public-domain plates in *Duval's Artistic Anatomy* (Project Gutenberg 77743).
