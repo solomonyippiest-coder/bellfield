@@ -8,7 +8,7 @@ gltf=open('lib/gltf-bundle.js').read()
 assets=open('assets/media.js').read()+open('assets/extra.js').read()
 assets+=';ASSETS.hear="data:image/jpeg;base64,%s";'%base64.b64encode(open('sculpt/hear.jpg','rb').read()).decode()
 models=open('assets/models.js').read()
-for k in 'ape apelo hand lurker seeker jebodie stilt man bell shade'.split():
+for k in 'ape apelo hand lurker seeker jebodie stilt man bell shade grab'.split():
     models+=';ASSETS.models.%s="%s"'%(k,base64.b64encode(open('sculpt/models/%s.glb'%k,'rb').read()).decode())
 i=s.index("<script>\n'use strict';"); j=s.index("</script>",i); main=s[i+len('<script>'):j]
 head=s[:i]; tail=s[j+len('</script>'):]
