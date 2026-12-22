@@ -1,12 +1,16 @@
 # Bellfield
 
+## ▶ [PLAY IT IN YOUR BROWSER](https://solomonyippiest-coder.github.io/bellfield/)
+
+https://solomonyippiest-coder.github.io/bellfield/ (works on a computer or in the Meta Quest browser)
+
 A multiplayer psychological horror game for the Meta Quest browser, with a desktop fallback. One HTML file, no install.
 
 You are a small round gorilla in a peaceful field. It is the only peaceful place.
 
 ## Play
 
-Open `index.html` in a browser over HTTPS (VR needs it). GitHub Pages works: Settings → Pages → Deploy from a branch → `main` / root.
+Use the link at the top. To host your own copy, serve `index.html` over HTTPS (VR needs it), for example with GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root.
 
 Everyone who opens the page joins the same room automatically.
 
